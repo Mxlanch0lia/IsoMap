@@ -69,7 +69,7 @@
   "isomap.setting.general.showBiome": "Биом",
   "isomap.setting.general.showBiome.hint": "Показывает текущий биом под миникартой.",
   "isomap.setting.general.showCompass": "Компас",
-  "isomap.setting.general.showCompass.hint": "Буквы N, E, S и W на краю карты.",
+  "isomap.setting.general.showCompass.hint": "Маленький компас в углу карты. Оранжевый конец стрелки смотрит на север.",
   "isomap.setting.general.hideWithDebugScreen": "Скрывать при F3",
   "isomap.setting.general.hideWithDebugScreen.hint": "Прячет миникарту, пока открыт экран отладки.",
   "isomap.setting.general.uiAnimations": "Анимации",
@@ -123,6 +123,8 @@
 
   "isomap.setting.waypoints.showOnMap": "Показывать метки",
   "isomap.setting.waypoints.showOnMap.hint": "Рисует метки на обеих картах.",
+  "isomap.setting.waypoints.showPlayers": "Игроки",
+  "isomap.setting.waypoints.showPlayers.hint": "Показывает игроков рядом с вами. С модом GuildCraft — цветом их гильдии.",
   "isomap.setting.waypoints.labels": "Названия",
   "isomap.setting.waypoints.labels.hint": "Когда названия меток видны на карте.",
   "isomap.setting.waypoints.showDistance": "Расстояние",

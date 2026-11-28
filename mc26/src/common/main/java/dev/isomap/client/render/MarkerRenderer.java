@@ -1,6 +1,7 @@
 package dev.isomap.client.render;
 
 import dev.isomap.client.gpu.GuiAccess;
+import dev.isomap.client.integration.GuildColors;
 import dev.isomap.client.map.ChunkSnapshot;
 import dev.isomap.client.ping.Ping;
 import dev.isomap.client.ping.PingManager;
@@ -16,6 +17,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 import org.joml.Vector3f;
 
 /** Everything drawn on top of the map image: waypoints, the player, compass letters. Squares and rectangles, except for the player's arrow. */
@@ -203,6 +205,70 @@ public final class MarkerRenderer {
         }
     }
 
+    private static final int PLAYER_DOT_RADIUS = 3;
+    /** Size of the compass dial and its needle. */
+    public static final int COMPASS_RADIUS = 8;
+    private static final float NEEDLE_LENGTH = 6.5f;
+    private static final float NEEDLE_WIDTH = 2.5f;
+    /** Players outside any guild, or everyone when GuildCraft is not installed. */
+    private static final int NO_GUILD_RGB = Theme.ACCENT & 0xFFFFFF;
+
+    /**
+     * Other players the game knows about, that is, those near enough to be loaded. They are round dots, so they never
+     * look like your own arrow or a square waypoint; with GuildCraft installed a dot takes the colour of its guild.
+     *
+     * @return the player under the mouse, if any
+     */
+    @Nullable
+    public static Player drawOtherPlayers(GuiGraphicsExtractor g, MapView view, int cx, int cy, int halfW, int halfH, float alpha,
+            float partialTick, double mouseX, double mouseY) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer self = mc.player;
+        if (self == null || mc.level == null || !IsoMapConfig.SHOW_PLAYERS.getAsBoolean()) {
+            return null;
+        }
+        Player hovered = null;
+        int hoveredX = 0;
+        int hoveredY = 0;
+        for (Player other : mc.level.players()) {
+            if (other == self || other.isSpectator() || other.isInvisibleTo(self)) {
+                continue;
+            }
+            double x = Mth.lerp(partialTick, other.xOld, other.getX());
+            double y = Mth.lerp(partialTick, other.yOld, other.getY());
+            double z = Mth.lerp(partialTick, other.zOld, other.getZ());
+            int height = MapRuntime.terrain().heightAt(Mth.floor(x), Mth.floor(z));
+            double ground = height == ChunkSnapshot.NO_DATA ? view.focusY() : height + 1.0;
+            view.projectFree(x, limitToCut(Mth.clamp(y, ground - MAX_WAYPOINT_OFFSET, ground + MAX_WAYPOINT_OFFSET)), z, POINT);
+            if (Math.abs(POINT.x) > halfW - PLAYER_DOT_RADIUS - 1 || Math.abs(POINT.y) > halfH - PLAYER_DOT_RADIUS - 1) {
+                continue;
+            }
+            int px = cx + Mth.floor(POINT.x);
+            int py = cy + Mth.floor(POINT.y);
+            int rgb = GuildColors.of(other.getUUID()).orElse(NO_GUILD_RGB);
+            disc(g, px, py, PLAYER_DOT_RADIUS + 1, Theme.withAlpha(0xD0000000, alpha));
+            disc(g, px, py, PLAYER_DOT_RADIUS, Theme.withAlpha(0xFF000000 | rgb, alpha));
+            if (Math.abs(mouseX - px) <= PLAYER_DOT_RADIUS + 2 && Math.abs(mouseY - py) <= PLAYER_DOT_RADIUS + 2) {
+                hovered = other;
+                hoveredX = px;
+                hoveredY = py;
+            }
+        }
+        if (hovered != null) {
+            drawText(g, mc.font, hovered.getGameProfile().name(), hoveredX, hoveredY - PLAYER_DOT_RADIUS - 12, cx - halfW, cx + halfW, cy - halfH,
+                    Theme.withAlpha(Theme.TEXT, alpha), alpha);
+        }
+        return hovered;
+    }
+
+    /** A filled circle built from rows of rectangles; GUI drawing has no round shapes of its own. */
+    private static void disc(GuiGraphicsExtractor g, int x, int y, int r, int color) {
+        for (int dy = -r; dy <= r; dy++) {
+            int dx = (int) Math.floor(Math.sqrt(r * r + r - dy * dy));
+            g.fill(x - dx, y + dy, x + dx + 1, y + dy + 1, color);
+        }
+    }
+
     /** The player: an arrow along the projected view direction. */
     public static void drawPlayer(GuiGraphicsExtractor g, MapView view, LocalPlayer player, float partialTick, int cx, int cy, float alpha) {
         double x = Mth.lerp(partialTick, player.xOld, player.getX());
@@ -236,32 +302,35 @@ public final class MarkerRenderer {
     }
 
     /**
-     * North, east, south and west letters along the map's edge, wherever the camera has turned them.
-     *
-     * @param edgeDistance how far from the edge they sit: positive is outside the map, negative inside
+     * A small compass dial: a needle that turns with the camera, its warm half pointing north. It sits still in one
+     * corner, so turning the camera only turns the needle instead of sending letters around the map's edge.
      */
-    public static void drawCompass(GuiGraphicsExtractor g, Font font, MapView view, int cx, int cy, int halfW, int halfH, float edgeDistance, float alpha) {
-        drawLetter(g, font, view, "N", 0, -1, Theme.ACCENT_WARM, cx, cy, halfW, halfH, edgeDistance, alpha);
-        drawLetter(g, font, view, "E", 1, 0, Theme.TEXT_DIM, cx, cy, halfW, halfH, edgeDistance, alpha);
-        drawLetter(g, font, view, "S", 0, 1, Theme.TEXT_DIM, cx, cy, halfW, halfH, edgeDistance, alpha);
-        drawLetter(g, font, view, "W", -1, 0, Theme.TEXT_DIM, cx, cy, halfW, halfH, edgeDistance, alpha);
+    public static void drawCompass(GuiGraphicsExtractor g, MapView view, int x, int y, float alpha) {
+        float angle = northAngle(view);
+        disc(g, x, y, COMPASS_RADIUS + 1, Theme.withAlpha(Theme.BORDER, alpha));
+        disc(g, x, y, COMPASS_RADIUS, Theme.withAlpha(0xE0101215, alpha));
+        var pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(x + 0.5f, y + 0.5f);
+        pose.rotate(angle);
+        float l = NEEDLE_LENGTH;
+        float w = NEEDLE_WIDTH;
+        int reach = (int) Math.ceil(l) + 1;
+        GuiAccess.quads(g, new float[] {
+                0f, -l, -w, 0f, 0f, 0f, 0f, 0f,
+                0f, -l, 0f, 0f, w, 0f, w, 0f,
+        }, Theme.withAlpha(Theme.ACCENT_WARM, alpha), -reach, -reach, reach * 2, reach * 2);
+        GuiAccess.quads(g, new float[] {
+                0f, l, w, 0f, 0f, 0f, 0f, 0f,
+                0f, l, 0f, 0f, -w, 0f, -w, 0f,
+        }, Theme.withAlpha(Theme.TEXT_DIM, alpha), -reach, -reach, reach * 2, reach * 2);
+        pose.popMatrix();
     }
 
-    private static void drawLetter(GuiGraphicsExtractor g, Font font, MapView view, String letter, int dx, int dz, int color,
-            int cx, int cy, int halfW, int halfH, float edgeDistance, float alpha) {
+    /** Where north points on screen, as a clockwise angle from straight up. */
+    private static float northAngle(MapView view) {
         view.project(view.focusX(), 0.0, view.focusZ(), ORIGIN);
-        view.project(view.focusX() + dx, 0.0, view.focusZ() + dz, POINT);
-        float ux = POINT.x - ORIGIN.x;
-        float uy = POINT.y - ORIGIN.y;
-        double length = Math.hypot(ux, uy);
-        if (length < 1.0e-4) {
-            return;
-        }
-        // Scale the direction until it touches the rectangle: a square map has no circular rim to follow.
-        double scale = Math.min((halfW + edgeDistance) / Math.max(Math.abs(ux), 1.0e-4f), (halfH + edgeDistance) / Math.max(Math.abs(uy), 1.0e-4f));
-        int x = cx + Math.round((float) (ux * scale));
-        int y = cy + Math.round((float) (uy * scale));
-        g.fill(x - 5, y - 5, x + 5, y + 5, Theme.withAlpha(0x90000000, alpha));
-        g.text(font, letter, x - font.width(letter) / 2, y - 4, Theme.withAlpha(color, alpha), false);
+        view.project(view.focusX(), 0.0, view.focusZ() - 1.0, POINT);
+        return (float) Math.atan2(POINT.x - ORIGIN.x, -(POINT.y - ORIGIN.y));
     }
 }

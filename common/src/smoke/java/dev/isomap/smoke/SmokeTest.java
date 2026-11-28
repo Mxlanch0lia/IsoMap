@@ -203,6 +203,10 @@ public final class SmokeTest {
                     planHost();
                 } else if (ONLY.equals("guest")) {
                     planGuest();
+                } else if (ONLY.equals("guild-host")) {
+                    planGuildHost();
+                } else if (ONLY.equals("guild-guest")) {
+                    planGuildGuest();
                 } else if (ONLY.equals("dedicated")) {
                     planDedicated();
                 } else if (ONLY.equals("quick")) {
@@ -1543,6 +1547,141 @@ public final class SmokeTest {
         });
         waitFor("guest leaves", () -> mc.getSingleplayerServer().getPlayerCount() <= 1, 20 * 120);
         sleep(SETTLE_BEFORE_EXIT_TICKS / 3);
+    }
+
+    // ---- GuildCraft together with IsoMap: two clients, one guild. GuildCraft's jar must be in both run dirs' mods.
+
+    private static java.util.Optional<net.minecraft.world.entity.player.Player> playerNamed(String name) {
+        var level = mc().level;
+        return level == null ? java.util.Optional.empty()
+                : level.players().stream().filter(p -> p.getGameProfile().getName().equals(name))
+                        .map(p -> (net.minecraft.world.entity.player.Player) p).findFirst();
+    }
+
+    private static java.util.OptionalInt guildColorOf(String name) {
+        var player = playerNamed(name);
+        return player.isPresent() ? dev.isomap.client.integration.GuildColors.of(player.get().getUUID()) : java.util.OptionalInt.empty();
+    }
+
+    /** Opens one of GuildCraft's screens by name, on the given page of the main screen. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void openGuildScreen(String className, String page) {
+        try {
+            Screen screen = (Screen) Class.forName("dev.guildcraft.client.ui." + className).getConstructor().newInstance();
+            if (page != null) {
+                var field = screen.getClass().getDeclaredField("page");
+                field.setAccessible(true);
+                field.set(screen, Enum.valueOf((Class) field.getType(), page));
+            }
+            mc().setScreen(screen);
+        } catch (ReflectiveOperationException e) {
+            check("GuildCraft screen " + className + " opens", false);
+            log("guild screen: " + e);
+        }
+    }
+
+    private static void planGuildHost() {
+        Minecraft mc = mc();
+        planFreshWorld();
+        run("open to lan", () -> {
+            var server = mc.getSingleplayerServer();
+            server.setUsesAuthentication(false);
+            check("world opened on the network", server.publishServer(GameType.CREATIVE, true, TWO_CLIENT_PORT));
+            log("host ready");
+        });
+        waitFor("guest joins", () -> mc.getSingleplayerServer().getPlayerCount() >= 2, 20 * 200);
+        run("bring the guest near", () -> {
+            command("execute as Dev at @s run tp " + GUEST_NAME + " ~9 ~ ~5");
+            mc.player.setXRot(10f);
+        });
+        waitFor("guest visible", () -> playerNamed(GUEST_NAME).isPresent(), 20 * 30);
+        sleep(60);
+        run("no guild yet", () -> {
+            check("GuildCraft is found by the map", dev.isomap.client.integration.GuildColors.available());
+            check("a player outside a guild has no guild colour", guildColorOf(GUEST_NAME).isEmpty());
+        });
+        shot("g01_hud_guest_no_guild");
+        run("guild menu without a guild", () -> openGuildScreen("GuildScreen", null));
+        sleep(20);
+        shot("g02_guild_no_guild");
+        run("browse", () -> openGuildScreen("GuildScreen", "BROWSE"));
+        sleep(20);
+        shot("g03_guild_browse");
+        run("create screen", () -> openGuildScreen("GuildCreateScreen", null));
+        sleep(20);
+        shot("g04_guild_create");
+        run("close", () -> mc.setScreen(null));
+        run("make a guild", () -> {
+            command("execute as Dev run guild create Alpha ALF");
+            command("execute as Dev run guild color 45D16B");
+            command("execute as Dev run guild motd Welcome to Alpha, stay near spawn");
+        });
+        sleep(20);
+        run("invite", () -> command("execute as Dev run guild invite " + GUEST_NAME));
+        sleep(20);
+        run("accept", () -> command("execute as " + GUEST_NAME + " run guild accept Alpha"));
+        waitFor("guest coloured", () -> guildColorOf(GUEST_NAME).isPresent(), 20 * 30);
+        run("guild colour", () -> {
+            log("guest colour " + Integer.toHexString(guildColorOf(GUEST_NAME).orElse(-1)));
+            check("the guest gets the guild colour", guildColorOf(GUEST_NAME).orElse(-1) == 0x45D16B);
+            check("the host gets the guild colour too", guildColorOf("Dev").orElse(-1) == 0x45D16B);
+        });
+        sleep(20);
+        shot("g05_hud_guest_in_guild");
+        run("map", () -> mc.setScreen(new MapScreen(null)));
+        sleep(30);
+        shot("g06_map_guest_in_guild");
+        run("overview", () -> openGuildScreen("GuildScreen", null));
+        sleep(30);
+        shot("g07_guild_overview");
+        run("members", () -> openGuildScreen("GuildScreen", "MEMBERS"));
+        sleep(20);
+        shot("g08_guild_members");
+        run("settings", () -> openGuildScreen("GuildSettingsScreen", null));
+        sleep(20);
+        shot("g09_guild_settings");
+        run("close", () -> mc.setScreen(null));
+        sleep(100);
+        run("colour change", () -> command("execute as Dev run guild color E5655C"));
+        waitFor("new colour", () -> guildColorOf(GUEST_NAME).orElse(-1) == 0xE5655C, 20 * 20);
+        run("new colour", () -> check("a new guild colour reaches the map", guildColorOf(GUEST_NAME).orElse(-1) == 0xE5655C));
+        shot("g10_hud_new_colour");
+        run("guest leaves the guild", () -> command("execute as " + GUEST_NAME + " run guild leave"));
+        waitFor("guest uncoloured", () -> guildColorOf(GUEST_NAME).isEmpty(), 20 * 20);
+        run("left guild", () -> check("a player who left loses the colour", guildColorOf(GUEST_NAME).isEmpty()));
+        waitFor("guest leaves", () -> mc.getSingleplayerServer().getPlayerCount() <= 1, 20 * 120);
+        sleep(SETTLE_BEFORE_EXIT_TICKS / 3);
+    }
+
+    private static void planGuildGuest() {
+        Minecraft mc = mc();
+        int[] attempt = new int[1];
+        run("guest setup", () -> {
+            mc.options.pauseOnLostFocus = false;
+            mc.options.onboardAccessibility = false;
+            IsoMapConfig.resetAll();
+        });
+        waitFor("connected", () -> {
+            if (mc.player != null && mc.level != null && mc.screen == null) {
+                return true;
+            }
+            if (attempt[0]++ % 200 == 0 && (mc.screen instanceof TitleScreen || mc.screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen)) {
+                String address = "localhost:" + TWO_CLIENT_PORT;
+                net.minecraft.client.gui.screens.ConnectScreen.startConnecting(new TitleScreen(), mc,
+                        net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(address),
+                        new net.minecraft.client.multiplayer.ServerData("host", address, net.minecraft.client.multiplayer.ServerData.Type.LAN), false, null);
+            }
+            return false;
+        }, 20 * 200);
+        waitFor("in the guild", () -> guildColorOf(GUEST_NAME).isPresent(), 20 * 200);
+        sleep(40);
+        run("guest view", () -> {
+            check("the guest sees its own guild colour", guildColorOf(GUEST_NAME).orElse(-1) == 0x45D16B);
+            check("the guest sees the host's guild colour", guildColorOf("Dev").orElse(-1) == 0x45D16B);
+        });
+        shot("g11_guest_hud");
+        waitFor("out of the guild", () -> guildColorOf(GUEST_NAME).isEmpty(), 20 * 200);
+        sleep(40);
     }
 
     private static boolean listed(String name) {

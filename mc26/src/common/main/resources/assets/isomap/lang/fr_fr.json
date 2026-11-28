@@ -69,7 +69,7 @@
   "isomap.setting.general.showBiome": "Biome",
   "isomap.setting.general.showBiome.hint": "Affiche le biome actuel sous la minicarte.",
   "isomap.setting.general.showCompass": "Boussole",
-  "isomap.setting.general.showCompass.hint": "Les lettres N, E, S et O au bord de la carte.",
+  "isomap.setting.general.showCompass.hint": "Une petite boussole dans le coin de la carte. Sa pointe orange indique le nord.",
   "isomap.setting.general.hideWithDebugScreen": "Masquer avec F3",
   "isomap.setting.general.hideWithDebugScreen.hint": "Masque la minicarte tant que l'écran de débogage est ouvert.",
   "isomap.setting.general.uiAnimations": "Animations",
@@ -123,6 +123,8 @@
 
   "isomap.setting.waypoints.showOnMap": "Afficher les repères",
   "isomap.setting.waypoints.showOnMap.hint": "Dessine les repères sur les deux cartes.",
+  "isomap.setting.waypoints.showPlayers": "Joueurs",
+  "isomap.setting.waypoints.showPlayers.hint": "Affiche les joueurs proches, avec GuildCraft dans la couleur de leur guilde.",
   "isomap.setting.waypoints.labels": "Noms",
   "isomap.setting.waypoints.labels.hint": "Quand les noms des repères apparaissent sur la carte.",
   "isomap.setting.waypoints.showDistance": "Distance",

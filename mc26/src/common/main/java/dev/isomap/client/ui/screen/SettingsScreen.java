@@ -160,6 +160,7 @@ public class SettingsScreen extends IsoScreen {
             case WAYPOINTS -> {
                 header("display");
                 toggle(IsoMapConfig.SHOW_WAYPOINTS);
+                toggle(IsoMapConfig.SHOW_PLAYERS);
                 cycle(IsoMapConfig.LABEL_MODE);
                 toggle(IsoMapConfig.SHOW_DISTANCE);
                 toggle(IsoMapConfig.EDGE_MARKERS);

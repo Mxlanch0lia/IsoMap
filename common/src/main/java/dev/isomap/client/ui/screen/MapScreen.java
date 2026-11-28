@@ -32,7 +32,6 @@ public class MapScreen extends IsoScreen {
     private static final int TOOLBAR_HEIGHT = 16;
     private static final int STATUS_HEIGHT = 12;
     private static final int BUTTON_PADDING = 14;
-    private static final float COMPASS_INSIDE = -6f;
     private static final int MAX_VIEW_RADIUS_CHUNKS = 64;
     private static final double FINE_MESH_BLOCKS_PER_UNIT = 1.4;
     private static final double MEDIUM_MESH_BLOCKS_PER_UNIT = 2.6;
@@ -315,13 +314,15 @@ public class MapScreen extends IsoScreen {
         int cx = mapX + mapW / 2;
         int cy = mapY + mapH / 2;
         g.enableScissor(mapX, mapY, mapX + mapW, mapY + mapH);
-        if (IsoMapConfig.SHOW_COMPASS.getAsBoolean()) {
-            MarkerRenderer.drawCompass(g, font, view, cx, cy, mapW / 2, mapH / 2, COMPASS_INSIDE, 1f);
-        }
         hovered = MarkerRenderer.drawWaypoints(g, view, cx, cy, mapW / 2, mapH / 2, 1f, mouseX, mouseY);
         MarkerRenderer.drawPings(g, view, cx, cy, mapW / 2, mapH / 2, 1f);
+        MarkerRenderer.drawOtherPlayers(g, view, cx, cy, mapW / 2, mapH / 2, 1f, partialTick, mouseX, mouseY);
         MarkerRenderer.drawPlayer(g, view, player, partialTick, cx, cy, 1f);
         g.disableScissor();
+        if (IsoMapConfig.SHOW_COMPASS.getAsBoolean()) {
+            int dial = MarkerRenderer.COMPASS_RADIUS + 5;
+            MarkerRenderer.drawCompass(g, view, mapX + mapW - dial - 1, mapY + dial, 1f);
+        }
 
         int statusY = mapY + mapH + 3;
         g.fill(mapX - 1, statusY - 1, mapX + mapW + 1, statusY + STATUS_HEIGHT - 1, Theme.PANEL);

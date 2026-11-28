@@ -69,7 +69,7 @@
   "isomap.setting.general.showBiome": "Biom",
   "isomap.setting.general.showBiome.hint": "Zeigt das aktuelle Biom unter der Minikarte.",
   "isomap.setting.general.showCompass": "Kompass",
-  "isomap.setting.general.showCompass.hint": "Die Buchstaben N, O, S und W am Kartenrand.",
+  "isomap.setting.general.showCompass.hint": "Ein kleiner Kompass in der Ecke der Karte. Die orange Spitze zeigt nach Norden.",
   "isomap.setting.general.hideWithDebugScreen": "Mit F3 ausblenden",
   "isomap.setting.general.hideWithDebugScreen.hint": "Blendet die Minikarte aus, solange der Debug-Bildschirm offen ist.",
   "isomap.setting.general.uiAnimations": "Animationen",
@@ -123,6 +123,8 @@
 
   "isomap.setting.waypoints.showOnMap": "Wegpunkte zeigen",
   "isomap.setting.waypoints.showOnMap.hint": "Zeichnet Wegpunkte auf beiden Karten.",
+  "isomap.setting.waypoints.showPlayers": "Spieler",
+  "isomap.setting.waypoints.showPlayers.hint": "Zeigt Spieler in deiner Nähe, mit GuildCraft in der Farbe ihrer Gilde.",
   "isomap.setting.waypoints.labels": "Namen",
   "isomap.setting.waypoints.labels.hint": "Wann Wegpunktnamen auf der Karte erscheinen.",
   "isomap.setting.waypoints.showDistance": "Entfernung",

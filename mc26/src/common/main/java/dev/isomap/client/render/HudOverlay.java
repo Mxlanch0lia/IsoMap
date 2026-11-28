@@ -18,8 +18,8 @@ public final class HudOverlay {
     private static final int LINE_HEIGHT = 11;
     private static final long FADE_NANOS = 140_000_000L;
     private static final float CAVE_BACKDROP = 0.92f;
-    private static final int COMPASS_MARGIN = 12;
-    private static final float COMPASS_LETTER_DISTANCE = 6f;
+    /** Gap between the compass dial and the map's corner. */
+    private static final int COMPASS_INSET = 3;
 
     private static long visibleSince;
     private static boolean wasVisible;
@@ -29,7 +29,7 @@ public final class HudOverlay {
     private HudOverlay() {}
 
     public static int clampedSize(Minecraft mc) {
-        int limit = Math.min(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight()) - 12 - 2 * COMPASS_MARGIN - 2 * LINE_HEIGHT;
+        int limit = Math.min(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight()) - 12 - 2 * LINE_HEIGHT;
         return Math.max(32, Math.min(IsoMapConfig.SIZE.getAsInt(), limit));
     }
 
@@ -58,8 +58,8 @@ public final class HudOverlay {
         int screenW = mc.getWindow().getGuiScaledWidth();
         int screenH = mc.getWindow().getGuiScaledHeight();
         ScreenAnchor anchor = IsoMapConfig.ANCHOR.get();
-        // The compass letters and the info lines live outside the map, so nothing is drawn over the terrain itself.
-        int margin = IsoMapConfig.SHOW_COMPASS.getAsBoolean() ? COMPASS_MARGIN : 0;
+        // The info lines live under the map, so nothing but the small compass dial is drawn over the terrain.
+        int margin = 0;
         int x = anchor.right ? screenW - size - margin - IsoMapConfig.OFFSET_X.getAsInt() : IsoMapConfig.OFFSET_X.getAsInt() + margin;
         int y = anchor.bottom ? screenH - size - margin - infoHeight - IsoMapConfig.OFFSET_Y.getAsInt() : IsoMapConfig.OFFSET_Y.getAsInt() + margin;
         x = Math.max(margin, Math.min(x, screenW - size - margin));
@@ -81,11 +81,13 @@ public final class HudOverlay {
         g.enableScissor(x, y, x + size, y + size);
         MarkerRenderer.drawWaypoints(g, view, cx, cy, half, half, fade, Double.NaN, Double.NaN);
         MarkerRenderer.drawPings(g, view, cx, cy, half, half, fade);
+        MarkerRenderer.drawOtherPlayers(g, view, cx, cy, half, half, fade, partial, Double.NaN, Double.NaN);
         MarkerRenderer.drawPlayer(g, view, player, partial, cx, cy, fade);
         g.disableScissor();
         g.outline(x, y, size, size, Theme.withAlpha(Theme.BORDER, fade));
-        if (margin > 0) {
-            MarkerRenderer.drawCompass(g, mc.font, view, cx, cy, half, half, COMPASS_LETTER_DISTANCE, fade);
+        if (IsoMapConfig.SHOW_COMPASS.getAsBoolean()) {
+            int dial = MarkerRenderer.COMPASS_RADIUS + 1 + COMPASS_INSET;
+            MarkerRenderer.drawCompass(g, view, x + size - dial - 1, y + dial, fade);
         }
 
         if (infoLines > 0) {

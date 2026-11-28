@@ -69,7 +69,7 @@
   "isomap.setting.general.showBiome": "生物群系",
   "isomap.setting.general.showBiome.hint": "在小地图下方显示当前生物群系。",
   "isomap.setting.general.showCompass": "指南针",
-  "isomap.setting.general.showCompass.hint": "地图边缘的 N、E、S、W 字母。",
+  "isomap.setting.general.showCompass.hint": "地图角落的小指南针，橙色一端指向北方。",
   "isomap.setting.general.hideWithDebugScreen": "按 F3 时隐藏",
   "isomap.setting.general.hideWithDebugScreen.hint": "调试界面打开时隐藏小地图。",
   "isomap.setting.general.uiAnimations": "动画",
@@ -123,6 +123,8 @@
 
   "isomap.setting.waypoints.showOnMap": "显示路径点",
   "isomap.setting.waypoints.showOnMap.hint": "在两种地图上绘制路径点。",
+  "isomap.setting.waypoints.showPlayers": "玩家",
+  "isomap.setting.waypoints.showPlayers.hint": "显示附近的玩家；安装 GuildCraft 后以其公会颜色显示。",
   "isomap.setting.waypoints.labels": "名称",
   "isomap.setting.waypoints.labels.hint": "路径点名称何时显示在地图上。",
   "isomap.setting.waypoints.showDistance": "距离",

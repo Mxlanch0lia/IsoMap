@@ -69,7 +69,7 @@
   "isomap.setting.general.showBiome": "Bioma",
   "isomap.setting.general.showBiome.hint": "Mostra o bioma atual abaixo do minimapa.",
   "isomap.setting.general.showCompass": "Bússola",
-  "isomap.setting.general.showCompass.hint": "As letras N, L, S e O na borda do mapa.",
+  "isomap.setting.general.showCompass.hint": "Uma pequena bússola no canto do mapa. A ponta laranja aponta para o norte.",
   "isomap.setting.general.hideWithDebugScreen": "Ocultar com F3",
   "isomap.setting.general.hideWithDebugScreen.hint": "Oculta o minimapa enquanto a tela de depuração estiver aberta.",
   "isomap.setting.general.uiAnimations": "Animações",
@@ -123,6 +123,8 @@
 
   "isomap.setting.waypoints.showOnMap": "Mostrar marcadores",
   "isomap.setting.waypoints.showOnMap.hint": "Desenha os marcadores nos dois mapas.",
+  "isomap.setting.waypoints.showPlayers": "Jogadores",
+  "isomap.setting.waypoints.showPlayers.hint": "Mostra os jogadores por perto; com GuildCraft, na cor da guilda deles.",
   "isomap.setting.waypoints.labels": "Nomes",
   "isomap.setting.waypoints.labels.hint": "Quando os nomes dos marcadores aparecem no mapa.",
   "isomap.setting.waypoints.showDistance": "Distância",
