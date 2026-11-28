@@ -29,6 +29,9 @@ Press `G` to put a glowing hologram on whatever you are looking at. Your friends
 
 On a server with IsoMap (or in a LAN world) pings travel quietly behind the scenes. On a server without it you can let pings go through chat: players with the mod see a hologram, everyone else just sees a line with coordinates.
 
+### Friends on the map
+Players near you show up on the map as small dots, so you always know where your friends are. Your own arrow stays white. Install [GuildCraft](https://modrinth.com/mod/guildcraft-guilds) as well, and every dot takes the colour of that player's guild.
+
 ### Calm, simple interface
 Thin borders, light transparency, soft sounds, and buttons that react a little when you hover over them. Everything is set up in game, and the minimap stays visible behind the settings so you see every change right away.
 
@@ -102,6 +105,9 @@ MIT. The logo and the sounds were made specifically for this mod.
 Нажмите `G`, и на том, куда вы смотрите, появится светящаяся голограмма. Друзья увидят её сквозь стены и на своей карте. Если поставить пинг на моба или игрока, он будет следовать за целью, а через 20 секунд исчезнет сам.
 
 На сервере с IsoMap или в мире по LAN пинги передаются незаметно. На сервере без мода можно разрешить отправку через чат: у игроков с модом появится голограмма, остальные увидят строчку с координатами.
+
+### Друзья на карте
+Игроки рядом с вами видны на карте маленькими кружками, так что вы всегда знаете, где друзья. Ваша стрелка остаётся белой. Поставьте ещё [GuildCraft](https://modrinth.com/mod/guildcraft-guilds), и каждый кружок окрасится в цвет гильдии игрока.
 
 ### Спокойный простой интерфейс
 Тонкие рамки, лёгкая прозрачность, мягкие звуки, кнопки чуть откликаются на наведение. Всё настраивается прямо в игре, а миникарта видна за окном настроек, так что каждое изменение заметно сразу.

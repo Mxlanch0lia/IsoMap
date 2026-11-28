@@ -31,6 +31,9 @@ Press `G` to put a glowing hologram on whatever you are looking at. Your friends
 
 On a server with IsoMap (or in a LAN world) pings travel quietly behind the scenes. On a server without it you can let pings go through chat: players with the mod see a hologram, everyone else just sees a line with coordinates.
 
+### Friends on the map
+Players near you show up on the map as small dots, so you always know where your friends are. Your own arrow stays white. Install [GuildCraft](https://modrinth.com/mod/guildcraft-guilds) as well, and every dot takes the colour of that player's guild.
+
 ### Calm, simple interface
 Thin borders, light transparency, soft sounds, and buttons that react a little when you hover over them. Everything is set up in game, and the minimap stays visible behind the settings so you see every change right away.
 
