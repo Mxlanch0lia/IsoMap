@@ -38,7 +38,7 @@ Thin borders, light transparency, soft sounds, and buttons that react a little w
 | --- | --- |
 | `M` | Full map |
 | `K` | Settings |
-| `J` | Waypoint list |
+| `U` | Waypoint list |
 | `B` | New waypoint here |
 | `G` | Ping what you are looking at (middle mouse button on the full map) |
 | `N` | Show or hide the minimap |
@@ -112,7 +112,7 @@ MIT. The logo and the sounds were made specifically for this mod.
 | --- | --- |
 | `M` | Большая карта |
 | `K` | Настройки |
-| `J` | Список меток |
+| `U` | Список меток |
 | `B` | Новая метка здесь |
 | `G` | Пинг туда, куда вы смотрите (на большой карте средняя кнопка мыши) |
 | `N` | Показать или скрыть миникарту |

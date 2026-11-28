@@ -85,7 +85,7 @@ public final class HudOverlay {
         g.renderOutline(x, y, size, size, Theme.withAlpha(Theme.BORDER, fade));
         if (IsoMapConfig.SHOW_COMPASS.getAsBoolean()) {
             int dial = MarkerRenderer.COMPASS_RADIUS + 1 + COMPASS_INSET;
-            MarkerRenderer.drawCompass(g, view, x + size - dial - 1, y + dial, fade);
+            MarkerRenderer.drawCompass(g, x + size - dial - 1, y + dial, player.getViewYRot(partial), fade);
         }
 
         if (infoLines > 0) {

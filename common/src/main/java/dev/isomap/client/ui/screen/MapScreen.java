@@ -321,7 +321,7 @@ public class MapScreen extends IsoScreen {
         g.disableScissor();
         if (IsoMapConfig.SHOW_COMPASS.getAsBoolean()) {
             int dial = MarkerRenderer.COMPASS_RADIUS + 5;
-            MarkerRenderer.drawCompass(g, view, mapX + mapW - dial - 1, mapY + dial, 1f);
+            MarkerRenderer.drawCompass(g, mapX + mapW - dial - 1, mapY + dial, player.getViewYRot(partialTick), 1f);
         }
 
         int statusY = mapY + mapH + 3;

@@ -69,7 +69,7 @@
   "isomap.setting.general.showBiome": "生物群系",
   "isomap.setting.general.showBiome.hint": "在小地图下方显示当前生物群系。",
   "isomap.setting.general.showCompass": "指南针",
-  "isomap.setting.general.showCompass.hint": "地图角落的小指南针，橙色一端指向北方。",
+  "isomap.setting.general.showCompass.hint": "地图角落的小指南针，随视角转动，橙色一端指向北方。",
   "isomap.setting.general.hideWithDebugScreen": "按 F3 时隐藏",
   "isomap.setting.general.hideWithDebugScreen.hint": "调试界面打开时隐藏小地图。",
   "isomap.setting.general.uiAnimations": "动画",

@@ -69,7 +69,7 @@
   "isomap.setting.general.showBiome": "Bioma",
   "isomap.setting.general.showBiome.hint": "Muestra el bioma actual bajo el minimapa.",
   "isomap.setting.general.showCompass": "Brújula",
-  "isomap.setting.general.showCompass.hint": "Una pequeña brújula en la esquina del mapa. Su punta naranja señala el norte.",
+  "isomap.setting.general.showCompass.hint": "Una pequeña brújula en la esquina del mapa. Gira con tu mirada y la punta naranja señala el norte.",
   "isomap.setting.general.hideWithDebugScreen": "Ocultar con F3",
   "isomap.setting.general.hideWithDebugScreen.hint": "Oculta el minimapa mientras la pantalla de depuración está abierta.",
   "isomap.setting.general.uiAnimations": "Animaciones",

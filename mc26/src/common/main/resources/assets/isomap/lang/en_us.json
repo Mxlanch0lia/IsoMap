@@ -69,7 +69,7 @@
   "isomap.setting.general.showBiome": "Biome",
   "isomap.setting.general.showBiome.hint": "Shows the current biome under the minimap.",
   "isomap.setting.general.showCompass": "Compass",
-  "isomap.setting.general.showCompass.hint": "A small dial in the corner of the map. Its orange end points north.",
+  "isomap.setting.general.showCompass.hint": "A small compass in the corner of the map. It turns with your view; the orange end points north.",
   "isomap.setting.general.hideWithDebugScreen": "Hide with F3",
   "isomap.setting.general.hideWithDebugScreen.hint": "Hides the minimap while the debug screen is open.",
   "isomap.setting.general.uiAnimations": "Animations",

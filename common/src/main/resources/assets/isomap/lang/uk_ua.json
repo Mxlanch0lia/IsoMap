@@ -69,7 +69,7 @@
   "isomap.setting.general.showBiome": "Біом",
   "isomap.setting.general.showBiome.hint": "Показує поточний біом під мінімапою.",
   "isomap.setting.general.showCompass": "Компас",
-  "isomap.setting.general.showCompass.hint": "Маленький компас у куті мапи. Помаранчевий кінець стрілки дивиться на північ.",
+  "isomap.setting.general.showCompass.hint": "Маленький компас у куті мапи. Повертається разом із поглядом, помаранчевий кінець показує на північ.",
   "isomap.setting.general.hideWithDebugScreen": "Ховати з F3",
   "isomap.setting.general.hideWithDebugScreen.hint": "Ховає мінімапу, поки відкрито екран налагодження.",
   "isomap.setting.general.uiAnimations": "Анімації",

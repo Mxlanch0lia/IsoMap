@@ -10,7 +10,7 @@ public final class KeyBindings {
 
     public static final KeyMapping OPEN_MAP = key("open_map", GLFW.GLFW_KEY_M);
     public static final KeyMapping OPEN_SETTINGS = key("open_settings", GLFW.GLFW_KEY_K);
-    public static final KeyMapping OPEN_WAYPOINTS = key("open_waypoints", GLFW.GLFW_KEY_J);
+    public static final KeyMapping OPEN_WAYPOINTS = key("open_waypoints", GLFW.GLFW_KEY_U);
     public static final KeyMapping CREATE_WAYPOINT = key("create_waypoint", GLFW.GLFW_KEY_B);
     public static final KeyMapping TOGGLE_VISIBLE = key("toggle_visible", GLFW.GLFW_KEY_N);
     public static final KeyMapping PING = key("ping", GLFW.GLFW_KEY_G);

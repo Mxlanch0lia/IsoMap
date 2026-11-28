@@ -45,7 +45,7 @@ On Fabric the settings are also reachable from [Mod Menu](https://modrinth.com/m
 | --- | --- |
 | `M` | Full map |
 | `K` | Settings |
-| `J` | Waypoint list |
+| `U` | Waypoint list |
 | `B` | New waypoint here |
 | `G` | Ping what you are looking at |
 | `N` | Show or hide the minimap |

@@ -69,7 +69,7 @@
   "isomap.setting.general.showBiome": "Biome",
   "isomap.setting.general.showBiome.hint": "Affiche le biome actuel sous la minicarte.",
   "isomap.setting.general.showCompass": "Boussole",
-  "isomap.setting.general.showCompass.hint": "Une petite boussole dans le coin de la carte. Sa pointe orange indique le nord.",
+  "isomap.setting.general.showCompass.hint": "Une petite boussole dans le coin de la carte. Elle tourne avec ton regard, la pointe orange indique le nord.",
   "isomap.setting.general.hideWithDebugScreen": "Masquer avec F3",
   "isomap.setting.general.hideWithDebugScreen.hint": "Masque la minicarte tant que l'écran de débogage est ouvert.",
   "isomap.setting.general.uiAnimations": "Animations",

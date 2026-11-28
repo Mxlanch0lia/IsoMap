@@ -1580,6 +1580,17 @@ public final class SmokeTest {
         }
     }
 
+    /** Switches GuildCraft's tab layout through its client config. */
+    private static void guildTabGrouped(boolean grouped) {
+        try {
+            Object value = Class.forName("dev.guildcraft.client.ClientConfig").getField("GROUP_TAB_BY_GUILD").get(null);
+            value.getClass().getMethod("set", Object.class).invoke(value, grouped);
+        } catch (ReflectiveOperationException e) {
+            check("GuildCraft tab setting can be switched", false);
+            log("tab setting: " + e);
+        }
+    }
+
     private static void planGuildHost() {
         Minecraft mc = mc();
         planFreshWorld();
@@ -1641,6 +1652,17 @@ public final class SmokeTest {
         sleep(20);
         shot("g09_guild_settings");
         run("close", () -> mc.setScreen(null));
+        run("tab grouped", () -> mc.options.keyPlayerList.setDown(true));
+        shot("g12_tab_grouped");
+        run("tab alphabetical", () -> guildTabGrouped(false));
+        shot("g13_tab_alphabetical");
+        run("tab closed", () -> {
+            guildTabGrouped(true);
+            mc.options.keyPlayerList.setDown(false);
+            mc.player.setYRot(mc.player.getYRot() + 120f);
+        });
+        sleep(10);
+        shot("g14_compass_turned");
         sleep(100);
         run("colour change", () -> command("execute as Dev run guild color E5655C"));
         waitFor("new colour", () -> guildColorOf(GUEST_NAME).orElse(-1) == 0xE5655C, 20 * 20);

@@ -10,7 +10,7 @@ public final class KeyBindings {
 
     public static final KeyMapping OPEN_MAP = key("open_map", InputConstants.KEY_M);
     public static final KeyMapping OPEN_SETTINGS = key("open_settings", InputConstants.KEY_K);
-    public static final KeyMapping OPEN_WAYPOINTS = key("open_waypoints", InputConstants.KEY_J);
+    public static final KeyMapping OPEN_WAYPOINTS = key("open_waypoints", InputConstants.KEY_U);
     public static final KeyMapping CREATE_WAYPOINT = key("create_waypoint", InputConstants.KEY_B);
     public static final KeyMapping TOGGLE_VISIBLE = key("toggle_visible", InputConstants.KEY_N);
     public static final KeyMapping PING = key("ping", InputConstants.KEY_G);

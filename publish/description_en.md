@@ -40,7 +40,7 @@ Thin borders, light transparency, soft sounds, and buttons that react a little w
 | --- | --- |
 | `M` | Full map |
 | `K` | Settings |
-| `J` | Waypoint list |
+| `U` | Waypoint list |
 | `B` | New waypoint here |
 | `G` | Ping what you are looking at (middle mouse button on the full map) |
 | `N` | Show or hide the minimap |

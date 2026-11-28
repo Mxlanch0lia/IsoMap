@@ -69,7 +69,7 @@
   "isomap.setting.general.showBiome": "Биом",
   "isomap.setting.general.showBiome.hint": "Показывает текущий биом под миникартой.",
   "isomap.setting.general.showCompass": "Компас",
-  "isomap.setting.general.showCompass.hint": "Маленький компас в углу карты. Оранжевый конец стрелки смотрит на север.",
+  "isomap.setting.general.showCompass.hint": "Маленький компас в углу карты. Поворачивается вместе с взглядом, оранжевый конец показывает на север.",
   "isomap.setting.general.hideWithDebugScreen": "Скрывать при F3",
   "isomap.setting.general.hideWithDebugScreen.hint": "Прячет миникарту, пока открыт экран отладки.",
   "isomap.setting.general.uiAnimations": "Анимации",

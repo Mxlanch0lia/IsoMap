@@ -302,11 +302,14 @@ public final class MarkerRenderer {
     }
 
     /**
-     * A small compass dial: a needle that turns with the camera, its warm half pointing north. It sits still in one
-     * corner, so turning the camera only turns the needle instead of sending letters around the map's edge.
+     * A small compass dial in one corner, like a compass held in the hand: up on the dial is where the player looks,
+     * and the warm half of the needle points north from there, so it turns as the player turns their head.
+     *
+     * @param yawDegrees the player's view yaw
      */
-    public static void drawCompass(GuiGraphicsExtractor g, MapView view, int x, int y, float alpha) {
-        float angle = northAngle(view);
+    public static void drawCompass(GuiGraphicsExtractor g, int x, int y, float yawDegrees, float alpha) {
+        // Minecraft's yaw grows clockwise seen from above and is 180 when facing north.
+        float angle = (float) Math.toRadians(180.0 - yawDegrees);
         disc(g, x, y, COMPASS_RADIUS + 1, Theme.withAlpha(Theme.BORDER, alpha));
         disc(g, x, y, COMPASS_RADIUS, Theme.withAlpha(0xE0101215, alpha));
         var pose = g.pose();
@@ -327,10 +330,4 @@ public final class MarkerRenderer {
         pose.popMatrix();
     }
 
-    /** Where north points on screen, as a clockwise angle from straight up. */
-    private static float northAngle(MapView view) {
-        view.project(view.focusX(), 0.0, view.focusZ(), ORIGIN);
-        view.project(view.focusX(), 0.0, view.focusZ() - 1.0, POINT);
-        return (float) Math.atan2(POINT.x - ORIGIN.x, -(POINT.y - ORIGIN.y));
-    }
 }
