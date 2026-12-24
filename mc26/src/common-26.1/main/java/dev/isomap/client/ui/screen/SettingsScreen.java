@@ -160,11 +160,15 @@ public class SettingsScreen extends IsoScreen {
             case WAYPOINTS -> {
                 header("display");
                 toggle(IsoMapConfig.SHOW_WAYPOINTS);
-                toggle(IsoMapConfig.SHOW_PLAYERS);
                 cycle(IsoMapConfig.LABEL_MODE);
                 toggle(IsoMapConfig.SHOW_DISTANCE);
                 toggle(IsoMapConfig.EDGE_MARKERS);
                 slider(IsoMapConfig.MARKER_SIZE, 2, "");
+                header("players");
+                toggle(IsoMapConfig.SHOW_PLAYERS);
+                cycle(IsoMapConfig.PLAYER_STYLE);
+                toggle(IsoMapConfig.PLAYER_NAMES);
+                slider(IsoMapConfig.PLAYER_ICON_SIZE, 10, "%");
                 header("death");
                 toggle(IsoMapConfig.DEATH_ENABLED);
                 toggle(IsoMapConfig.DEATH_VISIBLE);

@@ -1,5 +1,6 @@
 package dev.isomap.client.render;
 
+import dev.isomap.client.Compat;
 import dev.isomap.client.gpu.MapCanvas;
 import dev.isomap.client.map.ChunkSnapshot;
 import dev.isomap.client.map.TerrainCache;
@@ -78,7 +79,7 @@ public final class MapView implements AutoCloseable {
     }
 
     public void setZoomTarget(double value) {
-        zoomTarget = Mth.clamp(value, MIN_ZOOM, MAX_ZOOM);
+        zoomTarget = Compat.clamp(value, MIN_ZOOM, MAX_ZOOM);
     }
 
     public void multiplyZoom(double factor) {
@@ -192,7 +193,7 @@ public final class MapView implements AutoCloseable {
         } else {
             // Slow whatever the follow setting says: the ground level is a statistic, not something the eye should track.
             double glide = (targetY - focusY) * (1.0 - Math.exp(-dt * GROUND_FOLLOW_RATE));
-            focusY += Mth.clamp(glide, -dt * GROUND_MAX_SPEED, dt * GROUND_MAX_SPEED);
+            focusY += Compat.clamp(glide, -dt * GROUND_MAX_SPEED, dt * GROUND_MAX_SPEED);
         }
         if (!focusReady || teleported || panX != 0.0 || panZ != 0.0) {
             focusX = targetX;

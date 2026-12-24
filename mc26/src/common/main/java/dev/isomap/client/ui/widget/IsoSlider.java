@@ -1,5 +1,6 @@
 package dev.isomap.client.ui.widget;
 
+import dev.isomap.client.Compat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -36,12 +37,12 @@ public class IsoSlider extends IsoWidget {
     }
 
     private void setFromMouse(double mouseX) {
-        double t = Mth.clamp((mouseX - getX() - THUMB_WIDTH / 2.0) / (width - THUMB_WIDTH), 0.0, 1.0);
+        double t = Compat.clamp((mouseX - getX() - THUMB_WIDTH / 2.0) / (width - THUMB_WIDTH), 0.0, 1.0);
         apply(min + (max - min) * t);
     }
 
     private void apply(double raw) {
-        double snapped = Mth.clamp(Math.round(raw / step) * step, min, max);
+        double snapped = Compat.clamp(Math.round(raw / step) * step, min, max);
         if (snapped != getter.getAsDouble()) {
             setter.accept(snapped);
         }
@@ -76,7 +77,7 @@ public class IsoSlider extends IsoWidget {
     protected void paint(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick, float hover, float press) {
         paintBox(g, hover, press);
         double value = getter.getAsDouble();
-        float t = (float) Mth.clamp((value - min) / (max - min), 0.0, 1.0);
+        float t = (float) Compat.clamp((value - min) / (max - min), 0.0, 1.0);
         int thumbX = getX() + Math.round(t * (width - THUMB_WIDTH));
         g.fill(getX() + 1, getY() + 1, thumbX, getBottom() - 1, dim(Theme.withAlpha(Theme.ACCENT, 0.35f)));
         g.fill(thumbX, getY() + 1, thumbX + THUMB_WIDTH, getBottom() - 1, dim(Theme.ACCENT));

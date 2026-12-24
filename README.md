@@ -3,7 +3,7 @@
 <h1 align="center">IsoMap</h1>
 
 <p align="center">
-A minimalist 2.5D isometric minimap for <b>Minecraft 1.21.1, 26.1.2 and 26.3</b>, on <b>NeoForge</b> and <b>Fabric</b>.<br>
+A minimalist 2.5D isometric minimap for <b>Minecraft 1.21.1, 26.1.2, 26.3 and 26.4.1</b>, on <b>NeoForge</b> and <b>Fabric</b>.<br>
 <a href="https://modrinth.com/mod/isomap-minimap"><img src="https://img.shields.io/modrinth/dt/isomap-minimap?logo=modrinth&label=Modrinth" alt="Modrinth downloads"></a>
 <a href="https://www.curseforge.com/minecraft/mc-mods/isomap"><img src="https://img.shields.io/curseforge/dt/1779166?logo=curseforge&label=CurseForge" alt="CurseForge downloads"></a>
 <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
@@ -33,7 +33,7 @@ Your world as a small isometric model in the corner of the screen: real relief, 
 
 ## Installation
 
-1. Install NeoForge, or Fabric Loader with [Fabric API](https://modrinth.com/mod/fabric-api), for Minecraft 1.21.1, 26.1.2 or 26.3.
+1. Install NeoForge, or Fabric Loader with [Fabric API](https://modrinth.com/mod/fabric-api), for Minecraft 1.21.1, 26.1.2, 26.3 or 26.4.1.
 2. Download the IsoMap jar for your loader and Minecraft version from [Modrinth](https://modrinth.com/mod/isomap-minimap), [CurseForge](https://www.curseforge.com/minecraft/mc-mods/isomap) or [Releases](../../releases) and put it into `mods`.
 3. Optional: put the same jar on the server so pings travel invisibly. Players without the mod can still join.
 
@@ -63,7 +63,7 @@ JDK 25 runs the build and JDK 21 compiles the 1.21.1 jars (Gradle finds or downl
 ./gradlew build
 ```
 
-The project has two trees. For Minecraft 1.21.1: `common` holds the map itself and is compiled against plain Minecraft, so it cannot use either loader by accident; `neoforge` and `fabric` add the thin glue for each loader and compile `common` into their jars. For Minecraft 26.1.2 and 26.3: `mc26/src` holds the same parts once, and the few files that differ between those two versions live in folders ending in `-26.1` or `-26.3`; the Gradle projects are named `common-26.1`, `neoforge-26.1`, `fabric-26.3` and so on.
+The project has two trees. For Minecraft 1.21.1: `common` holds the map itself and is compiled against plain Minecraft, so it cannot use either loader by accident; `neoforge` and `fabric` add the thin glue for each loader and compile `common` into their jars. For Minecraft 26.1.2, 26.3 and 26.4.1: `mc26/src` holds the same parts once, and the few files that differ between those versions live in folders ending in `-26.1`, `-26.3` or `-26.4`; the Gradle projects are named `common-26.1`, `neoforge-26.1`, `fabric-26.3` and so on.
 
 The jars appear in `neoforge/build/libs/`, `fabric/build/libs/` and `mc26/<version>/<loader>/build/libs/`.
 

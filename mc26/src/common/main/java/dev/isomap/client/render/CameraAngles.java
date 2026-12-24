@@ -1,5 +1,6 @@
 package dev.isomap.client.render;
 
+import dev.isomap.client.Compat;
 import dev.isomap.config.IsoMapConfig;
 import net.minecraft.util.Mth;
 
@@ -42,11 +43,11 @@ public final class CameraAngles {
         int min = Math.min(IsoMapConfig.PITCH_MIN.getAsInt(), IsoMapConfig.PITCH_MAX.getAsInt());
         int max = Math.max(IsoMapConfig.PITCH_MIN.getAsInt(), IsoMapConfig.PITCH_MAX.getAsInt());
         if (pitchBeforeTopView < 0.0) {
-            pitchTarget = Mth.clamp(pitchTarget, min, max);
+            pitchTarget = Compat.clamp(pitchTarget, min, max);
         }
         int limit = IsoMapConfig.YAW_LIMIT.getAsInt();
         if (limit < 180) {
-            yawOffsetTarget = Mth.clamp(yawOffsetTarget, -limit, limit);
+            yawOffsetTarget = Compat.clamp(yawOffsetTarget, -limit, limit);
         } else {
             // Unlimited rotation: keep the value small without a visible jump.
             double wrapped = Mth.wrapDegrees(yawOffsetTarget);

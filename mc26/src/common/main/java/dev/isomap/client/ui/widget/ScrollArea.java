@@ -1,5 +1,6 @@
 package dev.isomap.client.ui.widget;
 
+import dev.isomap.client.Compat;
 import dev.isomap.client.ui.Theme;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
@@ -57,7 +58,7 @@ public final class ScrollArea {
     }
 
     private void clamp() {
-        offset = Mth.clamp(offset, 0.0, maxOffset());
+        offset = Compat.clamp(offset, 0.0, maxOffset());
     }
 
     public boolean contains(double mouseX, double mouseY) {
@@ -101,7 +102,7 @@ public final class ScrollArea {
     private void scrollToMouse(double mouseY) {
         int thumb = thumbHeight();
         double t = (mouseY - y - thumb / 2.0) / Math.max(1, height - thumb);
-        offset = Mth.clamp(t, 0.0, 1.0) * maxOffset();
+        offset = Compat.clamp(t, 0.0, 1.0) * maxOffset();
     }
 
     public void renderBar(GuiGraphicsExtractor g) {

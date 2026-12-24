@@ -1,5 +1,6 @@
 package dev.isomap.client.render;
 
+import dev.isomap.client.ping.PingNotice;
 import dev.isomap.client.ui.Theme;
 import dev.isomap.config.IsoMapConfig;
 import dev.isomap.config.ScreenAnchor;
@@ -35,6 +36,7 @@ public final class HudOverlay {
 
     public static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
+        PingNotice.render(g);
         if (!MapRuntime.isHudVisible(mc) || MapRuntime.isScreenViewActive()) {
             wasVisible = false;
             return;

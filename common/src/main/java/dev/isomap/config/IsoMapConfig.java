@@ -72,6 +72,9 @@ public final class IsoMapConfig {
     // Waypoints
     public static final Setting.Bool SHOW_WAYPOINTS = bool("waypoints.showOnMap", true);
     public static final Setting.Bool SHOW_PLAYERS = bool("waypoints.showPlayers", true);
+    public static final Setting.Choice<PlayerMarkerStyle> PLAYER_STYLE = choice("waypoints.playerStyle", PlayerMarkerStyle.HEAD);
+    public static final Setting.Bool PLAYER_NAMES = bool("waypoints.playerNames", true);
+    public static final Setting.Int PLAYER_ICON_SIZE = range("waypoints.playerIconSize", 100, 50, 300);
     public static final Setting.Choice<LabelMode> LABEL_MODE = choice("waypoints.labels", LabelMode.CLOSE);
     public static final Setting.Bool SHOW_DISTANCE = bool("waypoints.showDistance", true);
     public static final Setting.Bool EDGE_MARKERS = bool("waypoints.edgeMarkers", true);

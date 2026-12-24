@@ -2,6 +2,7 @@ package dev.isomap.smoke;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.gui.components.toasts.ToastManager;
 import net.minecraft.client.server.IntegratedServer;
@@ -35,5 +36,9 @@ final class SmokeCompat {
     static boolean openToLan(IntegratedServer server, int port) {
         // Cheats for the guest; the host's game mode is already creative.
         return server.publishServer(MinecraftServer.MultiplayerScope.LAN, true, port);
+    }
+
+    static KeyEvent keyEvent(int key, int modifiers) {
+        return new KeyEvent(key, 0, modifiers);
     }
 }

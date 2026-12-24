@@ -1,5 +1,6 @@
 package dev.isomap.client.render;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.isomap.client.integration.GuildColors;
 import dev.isomap.client.map.ChunkSnapshot;
@@ -11,12 +12,16 @@ import dev.isomap.client.waypoint.Waypoint;
 import dev.isomap.client.waypoint.WaypointStore;
 import dev.isomap.config.IsoMapConfig;
 import dev.isomap.config.LabelMode;
+import dev.isomap.config.PlayerMarkerStyle;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Matrix4f;
@@ -207,7 +212,9 @@ public final class MarkerRenderer {
         }
     }
 
+    /** Size of other players' markers at 100% of the player icon setting. */
     private static final int PLAYER_DOT_RADIUS = 3;
+    private static final int PLAYER_FACE_SIDE = 8;
     /** Size of the compass dial and its needle. */
     public static final int COMPASS_RADIUS = 8;
     private static final float NEEDLE_LENGTH = 6.5f;
@@ -216,8 +223,9 @@ public final class MarkerRenderer {
     private static final int NO_GUILD_RGB = Theme.ACCENT & 0xFFFFFF;
 
     /**
-     * Other players the game knows about, that is, those near enough to be loaded. They are round dots, so they never
-     * look like your own arrow or a square waypoint; with GuildCraft installed a dot takes the colour of its guild.
+     * Other players the game knows about, that is, those near enough to be loaded. They are round dots or the face from
+     * their skin, so they never look like your own arrow or a square waypoint; with GuildCraft installed a marker takes
+     * the colour of its guild. Their names can stand over every marker.
      *
      * @return the player under the mouse, if any
      */
@@ -229,9 +237,15 @@ public final class MarkerRenderer {
         if (self == null || mc.level == null || !IsoMapConfig.SHOW_PLAYERS.getAsBoolean()) {
             return null;
         }
+        float scale = IsoMapConfig.PLAYER_ICON_SIZE.getAsInt() / 100f;
+        int dotRadius = Math.max(2, Math.round(PLAYER_DOT_RADIUS * scale));
+        int faceSide = Math.max(6, Math.round(PLAYER_FACE_SIDE * scale));
+        boolean dots = IsoMapConfig.PLAYER_STYLE.get() == PlayerMarkerStyle.DOT;
+        boolean names = IsoMapConfig.PLAYER_NAMES.getAsBoolean();
         Player hovered = null;
         int hoveredX = 0;
         int hoveredY = 0;
+        int hoveredHalf = 0;
         for (Player other : mc.level.players()) {
             if (other == self || other.isSpectator() || other.isInvisibleTo(self)) {
                 continue;
@@ -242,25 +256,54 @@ public final class MarkerRenderer {
             int height = MapRuntime.terrain().heightAt(Mth.floor(x), Mth.floor(z));
             double ground = height == ChunkSnapshot.NO_DATA ? view.focusY() : height + 1.0;
             view.projectFree(x, limitToCut(Mth.clamp(y, ground - MAX_WAYPOINT_OFFSET, ground + MAX_WAYPOINT_OFFSET)), z, POINT);
-            if (Math.abs(POINT.x) > halfW - PLAYER_DOT_RADIUS - 1 || Math.abs(POINT.y) > halfH - PLAYER_DOT_RADIUS - 1) {
+            PlayerSkin skin = !dots && other instanceof AbstractClientPlayer client ? client.getSkin() : null;
+            boolean face = skin != null && skin.texture() != null;
+            int half = face ? faceSide / 2 + 2 : dotRadius + 1;
+            if (Math.abs(POINT.x) > halfW - half || Math.abs(POINT.y) > halfH - half) {
                 continue;
             }
             int px = cx + Mth.floor(POINT.x);
             int py = cy + Mth.floor(POINT.y);
             int rgb = GuildColors.of(other.getUUID()).orElse(NO_GUILD_RGB);
-            disc(g, px, py, PLAYER_DOT_RADIUS + 1, Theme.withAlpha(0xD0000000, alpha));
-            disc(g, px, py, PLAYER_DOT_RADIUS, Theme.withAlpha(0xFF000000 | rgb, alpha));
-            if (Math.abs(mouseX - px) <= PLAYER_DOT_RADIUS + 2 && Math.abs(mouseY - py) <= PLAYER_DOT_RADIUS + 2) {
+            if (face) {
+                drawFace(g, skin, px, py, faceSide, rgb, alpha);
+            } else {
+                disc(g, px, py, dotRadius + 1, Theme.withAlpha(0xD0000000, alpha));
+                disc(g, px, py, dotRadius, Theme.withAlpha(0xFF000000 | rgb, alpha));
+            }
+            if (Math.abs(mouseX - px) <= half + 2 && Math.abs(mouseY - py) <= half + 2) {
                 hovered = other;
                 hoveredX = px;
                 hoveredY = py;
+                hoveredHalf = half;
+            }
+            if (names) {
+                drawPlayerName(g, mc.font, other, px, py - half - 11, cx - halfW, cx + halfW, cy - halfH, alpha);
             }
         }
-        if (hovered != null) {
-            drawText(g, mc.font, hovered.getGameProfile().getName(), hoveredX, hoveredY - PLAYER_DOT_RADIUS - 12, cx - halfW, cx + halfW, cy - halfH,
-                    Theme.withAlpha(Theme.TEXT, alpha), alpha);
+        if (hovered != null && !names) {
+            drawPlayerName(g, mc.font, hovered, hoveredX, hoveredY - hoveredHalf - 11, cx - halfW, cx + halfW, cy - halfH, alpha);
         }
         return hovered;
+    }
+
+    /** The 8x8 face from the skin with the hat layer over it, a guild-coloured frame and a dark outline, still fading with the HUD. */
+    private static void drawFace(GuiGraphics g, PlayerSkin skin, int px, int py, int side, int rgb, float alpha) {
+        int left = px - side / 2;
+        int top = py - side / 2;
+        g.fill(left - 2, top - 2, left + side + 2, top + side + 2, Theme.withAlpha(0xD0000000, alpha));
+        g.fill(left - 1, top - 1, left + side + 1, top + side + 1, Theme.withAlpha(0xFF000000 | rgb, alpha));
+        // The face helper has no alpha parameter of its own, so the shader colour does the fading.
+        RenderSystem.enableBlend();
+        g.setColor(1f, 1f, 1f, Math.max(0f, Math.min(1f, alpha)));
+        PlayerFaceRenderer.draw(g, skin, left, top, side);
+        g.setColor(1f, 1f, 1f, 1f);
+        RenderSystem.disableBlend();
+    }
+
+    private static void drawPlayerName(GuiGraphics g, Font font, Player player, int x, int y, int minX, int maxX, int minY, float alpha) {
+        String text = font.plainSubstrByWidth(player.getGameProfile().getName(), LABEL_MAX_WIDTH);
+        drawText(g, font, text, x, y, minX, maxX, minY, Theme.withAlpha(Theme.TEXT, alpha), alpha);
     }
 
     /** A filled circle built from rows of rectangles; GUI drawing has no round shapes of its own. */
@@ -288,8 +331,9 @@ public final class MarkerRenderer {
         g.flush();
         Matrix4f matrix = pose.last().pose();
         VertexConsumer out = g.bufferSource().getBuffer(RenderType.gui());
-        arrow(out, matrix, 1.3f, Theme.withAlpha(0xFF000000, alpha));
-        arrow(out, matrix, 1f, Theme.withAlpha(0xFFFFFFFF, alpha));
+        float scale = IsoMapConfig.PLAYER_ICON_SIZE.getAsInt() / 100f;
+        arrow(out, matrix, 1.3f * scale, Theme.withAlpha(0xFF000000, alpha));
+        arrow(out, matrix, scale, Theme.withAlpha(0xFFFFFFFF, alpha));
         g.flush();
         pose.popPose();
     }

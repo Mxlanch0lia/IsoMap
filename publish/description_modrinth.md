@@ -2,7 +2,7 @@
 
 Most minimaps show the world as a flat picture. IsoMap shows it the way you actually see it: hills rise, rivers cut through valleys, trees stand on real trunks, and a bridge over a ravine stays a bridge. Grab the camera, turn it, tilt it, and find your way home at a glance.
 
-Works on NeoForge and Fabric, for Minecraft 1.21.1, 26.1.2 and 26.3. Put it on your client and play on any server you like.
+Works on NeoForge and Fabric, for Minecraft 1.21.1, 26.1.2, 26.3 and 26.4.1. Put it on your client and play on any server you like.
 
 ## What it does
 
@@ -79,7 +79,7 @@ MIT. The logo and the sounds were made specifically for this mod.
 
 Обычная миникарта показывает мир плоской картинкой. IsoMap показывает его таким, каким вы его видите: холмы поднимаются, реки прорезают долины, деревья стоят на настоящих стволах, а мост над оврагом остаётся мостом. Покрутите камеру, наклоните её, и дорога домой будет понятна с одного взгляда.
 
-Работает на NeoForge и Fabric, для Minecraft 1.21.1, 26.1.2 и 26.3. Ставится на клиент и работает на любом сервере.
+Работает на NeoForge и Fabric, для Minecraft 1.21.1, 26.1.2, 26.3 и 26.4.1. Ставится на клиент и работает на любом сервере.
 
 ## Что умеет
 

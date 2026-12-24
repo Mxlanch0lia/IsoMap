@@ -3,6 +3,9 @@ package dev.isomap.client;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.Mth;
 
 /** The few calls whose shape differs between Minecraft 26.1 and 26.3. This is the 26.3 side. */
 public final class Compat {
@@ -30,5 +33,23 @@ public final class Compat {
     /** F1: the player hid the HUD. */
     public static boolean hudHidden(Minecraft mc) {
         return mc.gui.hud.isHidden();
+    }
+
+    /** Version-independent clamp for the shared UI code. */
+    public static int clamp(int value, int min, int max) {
+        return Mth.clamp(value, min, max);
+    }
+
+    public static float clamp(float value, float min, float max) {
+        return Mth.clamp(value, min, max);
+    }
+
+    public static double clamp(double value, double min, double max) {
+        return Mth.clamp(value, min, max);
+    }
+
+    /** A UI sound made from a sound event that is not in the registry. */
+    public static SimpleSoundInstance uiSound(SoundEvent event, float pitch, float volume) {
+        return SimpleSoundInstance.forUI(event, pitch, volume);
     }
 }

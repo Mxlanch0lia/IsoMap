@@ -1,5 +1,6 @@
 package dev.isomap.client.render;
 
+import dev.isomap.client.ping.PingNotice;
 import dev.isomap.client.ui.Theme;
 import dev.isomap.config.IsoMapConfig;
 import dev.isomap.config.ScreenAnchor;
@@ -37,6 +38,7 @@ public final class HudOverlay {
         Minecraft mc = Minecraft.getInstance();
         // Ping labels belong to the world view, so they show whether or not the minimap does.
         dev.isomap.client.ping.PingWorldRenderer.drawLabels(g);
+        PingNotice.render(g);
         if (!MapRuntime.isHudVisible(mc) || MapRuntime.isScreenViewActive()) {
             wasVisible = false;
             return;

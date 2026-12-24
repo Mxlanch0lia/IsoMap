@@ -1,5 +1,6 @@
 package dev.isomap.client.render;
 
+import dev.isomap.client.Compat;
 import dev.isomap.client.gpu.GuiAccess;
 import dev.isomap.client.integration.GuildColors;
 import dev.isomap.client.map.ChunkSnapshot;
@@ -11,13 +12,17 @@ import dev.isomap.client.waypoint.Waypoint;
 import dev.isomap.client.waypoint.WaypointStore;
 import dev.isomap.config.IsoMapConfig;
 import dev.isomap.config.LabelMode;
+import dev.isomap.config.PlayerMarkerStyle;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerSkin;
 import org.joml.Vector3f;
 
 /** Everything drawn on top of the map image: waypoints, the player, compass letters. Squares and rectangles, except for the player's arrow. */
@@ -70,8 +75,8 @@ public final class MarkerRenderer {
                 continue;
             }
             int half = inside ? size / 2 : Math.max(1, size / 2 - 1);
-            int x = cx + Mth.floor(Mth.clamp(px, -halfW + half + 1, halfW - half - 1));
-            int y = cy + Mth.floor(Mth.clamp(py, -halfH + half + 1, halfH - half - 1));
+            int x = cx + Mth.floor(Compat.clamp(px, -halfW + half + 1, halfW - half - 1));
+            int y = cy + Mth.floor(Compat.clamp(py, -halfH + half + 1, halfH - half - 1));
             if (inside) {
                 drawStem(g, view, w, x, y, half, alpha);
             }
@@ -97,7 +102,7 @@ public final class MarkerRenderer {
      */
     public static void projectWaypoint(MapView view, Waypoint w, Vector3f out) {
         double ground = groundAt(view, w);
-        double shown = Mth.clamp((double) w.y, ground - MAX_WAYPOINT_OFFSET, ground + MAX_WAYPOINT_OFFSET);
+        double shown = Compat.clamp((double) w.y, ground - MAX_WAYPOINT_OFFSET, ground + MAX_WAYPOINT_OFFSET);
         view.project(w.x + 0.5, limitToCut(shown), w.z + 0.5, out);
     }
 
@@ -115,13 +120,13 @@ public final class MarkerRenderer {
      * is limited, because the camera turns around the ground near the player and the marker must stay over that spot.
      */
     public static void projectPlayer(MapView view, double x, double y, double z, Vector3f out) {
-        view.projectFree(x, limitToCut(Mth.clamp(y, view.focusY() - MAX_PLAYER_OFFSET, view.focusY() + MAX_PLAYER_OFFSET)), z, out);
+        view.projectFree(x, limitToCut(Compat.clamp(y, view.focusY() - MAX_PLAYER_OFFSET, view.focusY() + MAX_PLAYER_OFFSET)), z, out);
     }
 
     /** A thin pin from the marker down to the terrain, which is what makes its height readable. Verticals stay vertical at any camera angle. */
     private static void drawStem(GuiGraphicsExtractor g, MapView view, Waypoint w, int x, int y, int half, float alpha) {
         view.project(w.x + 0.5, groundAt(view, w), w.z + 0.5, ORIGIN);
-        view.project(w.x + 0.5, limitToCut(Mth.clamp((double) w.y, groundAt(view, w) - MAX_WAYPOINT_OFFSET, groundAt(view, w) + MAX_WAYPOINT_OFFSET)), w.z + 0.5, POINT);
+        view.project(w.x + 0.5, limitToCut(Compat.clamp((double) w.y, groundAt(view, w) - MAX_WAYPOINT_OFFSET, groundAt(view, w) + MAX_WAYPOINT_OFFSET)), w.z + 0.5, POINT);
         int length = Math.round(ORIGIN.y - POINT.y);
         if (Math.abs(length) <= half + 1) {
             return;
@@ -158,7 +163,7 @@ public final class MarkerRenderer {
 
     private static void drawText(GuiGraphicsExtractor g, Font font, String text, int x, int y, int minX, int maxX, int minY, int color, float alpha) {
         int width = font.width(text);
-        int left = Mth.clamp(x - width / 2, minX + 2, Math.max(minX + 2, maxX - width - 2));
+        int left = Compat.clamp(x - width / 2, minX + 2, Math.max(minX + 2, maxX - width - 2));
         int top = Math.max(y, minY + 2);
         g.fill(left - 2, top - 1, left + width + 2, top + 9, Theme.withAlpha(0xA0000000, alpha));
         g.text(font, text, left, top, color, false);
@@ -181,8 +186,8 @@ public final class MarkerRenderer {
             }
             view.project(ping.x, limitToCut(ping.y), ping.z, POINT);
             boolean inside = Math.abs(POINT.x) <= halfW && Math.abs(POINT.y) <= halfH;
-            int x = cx + Mth.floor(Mth.clamp(POINT.x, -halfW + PING_EDGE, halfW - PING_EDGE));
-            int y = cy + Mth.floor(Mth.clamp(POINT.y, -halfH + PING_EDGE, halfH - PING_EDGE));
+            int x = cx + Mth.floor(Compat.clamp(POINT.x, -halfW + PING_EDGE, halfW - PING_EDGE));
+            int y = cy + Mth.floor(Compat.clamp(POINT.y, -halfH + PING_EDGE, halfH - PING_EDGE));
             long age = now - ping.createdAt;
             float fade = alpha * Math.max(0f, Math.min(1f, (lifetime - age) / 2500f));
             int color = Theme.withAlpha(0xFF000000 | ping.color, fade);
@@ -205,7 +210,9 @@ public final class MarkerRenderer {
         }
     }
 
+    /** Size of other players' markers at 100% of the player icon setting. */
     private static final int PLAYER_DOT_RADIUS = 3;
+    private static final int PLAYER_FACE_SIDE = 8;
     /** Size of the compass dial and its needle. */
     public static final int COMPASS_RADIUS = 8;
     private static final float NEEDLE_LENGTH = 6.5f;
@@ -214,8 +221,9 @@ public final class MarkerRenderer {
     private static final int NO_GUILD_RGB = Theme.ACCENT & 0xFFFFFF;
 
     /**
-     * Other players the game knows about, that is, those near enough to be loaded. They are round dots, so they never
-     * look like your own arrow or a square waypoint; with GuildCraft installed a dot takes the colour of its guild.
+     * Other players the game knows about, that is, those near enough to be loaded. They are round dots or the face from
+     * their skin, so they never look like your own arrow or a square waypoint; with GuildCraft installed a marker takes
+     * the colour of its guild. Their names can stand over every marker.
      *
      * @return the player under the mouse, if any
      */
@@ -227,9 +235,15 @@ public final class MarkerRenderer {
         if (self == null || mc.level == null || !IsoMapConfig.SHOW_PLAYERS.getAsBoolean()) {
             return null;
         }
+        float scale = IsoMapConfig.PLAYER_ICON_SIZE.getAsInt() / 100f;
+        int dotRadius = Math.max(2, Math.round(PLAYER_DOT_RADIUS * scale));
+        int faceSide = Math.max(6, Math.round(PLAYER_FACE_SIDE * scale));
+        boolean dots = IsoMapConfig.PLAYER_STYLE.get() == PlayerMarkerStyle.DOT;
+        boolean names = IsoMapConfig.PLAYER_NAMES.getAsBoolean();
         Player hovered = null;
         int hoveredX = 0;
         int hoveredY = 0;
+        int hoveredHalf = 0;
         for (Player other : mc.level.players()) {
             if (other == self || other.isSpectator() || other.isInvisibleTo(self)) {
                 continue;
@@ -239,26 +253,51 @@ public final class MarkerRenderer {
             double z = Mth.lerp(partialTick, other.zOld, other.getZ());
             int height = MapRuntime.terrain().heightAt(Mth.floor(x), Mth.floor(z));
             double ground = height == ChunkSnapshot.NO_DATA ? view.focusY() : height + 1.0;
-            view.projectFree(x, limitToCut(Mth.clamp(y, ground - MAX_WAYPOINT_OFFSET, ground + MAX_WAYPOINT_OFFSET)), z, POINT);
-            if (Math.abs(POINT.x) > halfW - PLAYER_DOT_RADIUS - 1 || Math.abs(POINT.y) > halfH - PLAYER_DOT_RADIUS - 1) {
+            view.projectFree(x, limitToCut(Compat.clamp(y, ground - MAX_WAYPOINT_OFFSET, ground + MAX_WAYPOINT_OFFSET)), z, POINT);
+            PlayerSkin skin = !dots && other instanceof AbstractClientPlayer client ? client.getSkin() : null;
+            boolean face = skin != null && skin.body() != null && skin.body().texturePath() != null;
+            int half = face ? faceSide / 2 + 2 : dotRadius + 1;
+            if (Math.abs(POINT.x) > halfW - half || Math.abs(POINT.y) > halfH - half) {
                 continue;
             }
             int px = cx + Mth.floor(POINT.x);
             int py = cy + Mth.floor(POINT.y);
             int rgb = GuildColors.of(other.getUUID()).orElse(NO_GUILD_RGB);
-            disc(g, px, py, PLAYER_DOT_RADIUS + 1, Theme.withAlpha(0xD0000000, alpha));
-            disc(g, px, py, PLAYER_DOT_RADIUS, Theme.withAlpha(0xFF000000 | rgb, alpha));
-            if (Math.abs(mouseX - px) <= PLAYER_DOT_RADIUS + 2 && Math.abs(mouseY - py) <= PLAYER_DOT_RADIUS + 2) {
+            if (face) {
+                drawFace(g, skin, px, py, faceSide, rgb, alpha);
+            } else {
+                disc(g, px, py, dotRadius + 1, Theme.withAlpha(0xD0000000, alpha));
+                disc(g, px, py, dotRadius, Theme.withAlpha(0xFF000000 | rgb, alpha));
+            }
+            if (Math.abs(mouseX - px) <= half + 2 && Math.abs(mouseY - py) <= half + 2) {
                 hovered = other;
                 hoveredX = px;
                 hoveredY = py;
+                hoveredHalf = half;
+            }
+            if (names) {
+                drawPlayerName(g, mc.font, other, px, py - half - 11, cx - halfW, cx + halfW, cy - halfH, alpha);
             }
         }
-        if (hovered != null) {
-            drawText(g, mc.font, hovered.getGameProfile().name(), hoveredX, hoveredY - PLAYER_DOT_RADIUS - 12, cx - halfW, cx + halfW, cy - halfH,
-                    Theme.withAlpha(Theme.TEXT, alpha), alpha);
+        if (hovered != null && !names) {
+            drawPlayerName(g, mc.font, hovered, hoveredX, hoveredY - hoveredHalf - 11, cx - halfW, cx + halfW, cy - halfH, alpha);
         }
         return hovered;
+    }
+
+    /** The 8x8 face from the skin with the hat layer over it, a guild-coloured frame and a dark outline, still fading with the HUD. */
+    private static void drawFace(GuiGraphicsExtractor g, PlayerSkin skin, int px, int py, int side, int rgb, float alpha) {
+        int left = px - side / 2;
+        int top = py - side / 2;
+        g.fill(left - 2, top - 2, left + side + 2, top + side + 2, Theme.withAlpha(0xD0000000, alpha));
+        g.fill(left - 1, top - 1, left + side + 1, top + side + 1, Theme.withAlpha(0xFF000000 | rgb, alpha));
+        int tint = ((int) (Math.max(0f, Math.min(1f, alpha)) * 255f) << 24) | 0xFFFFFF;
+        PlayerFaceExtractor.extractRenderState(g, skin, left, top, side, tint);
+    }
+
+    private static void drawPlayerName(GuiGraphicsExtractor g, Font font, Player player, int x, int y, int minX, int maxX, int minY, float alpha) {
+        String text = font.plainSubstrByWidth(player.getGameProfile().name(), LABEL_MAX_WIDTH);
+        drawText(g, font, text, x, y, minX, maxX, minY, Theme.withAlpha(Theme.TEXT, alpha), alpha);
     }
 
     /** A filled circle built from rows of rectangles; GUI drawing has no round shapes of its own. */
@@ -283,8 +322,9 @@ public final class MarkerRenderer {
         pose.pushMatrix();
         pose.translate(cx + ORIGIN.x, cy + ORIGIN.y);
         pose.rotate(angle);
-        arrow(g, 1.3f, Theme.withAlpha(0xFF000000, alpha));
-        arrow(g, 1f, Theme.withAlpha(0xFFFFFFFF, alpha));
+        float scale = IsoMapConfig.PLAYER_ICON_SIZE.getAsInt() / 100f;
+        arrow(g, 1.3f * scale, Theme.withAlpha(0xFF000000, alpha));
+        arrow(g, scale, Theme.withAlpha(0xFFFFFFFF, alpha));
         pose.popMatrix();
     }
 

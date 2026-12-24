@@ -1,10 +1,10 @@
 package dev.isomap.client.sound;
 
 import dev.isomap.IsoMap;
+import dev.isomap.client.Compat;
 import dev.isomap.config.IsoMapConfig;
 import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvent;
 
 /**
@@ -47,7 +47,7 @@ public enum UiSound {
         }
         lastPlayed = now;
         playCount++;
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, 1f, volume));
+        Minecraft.getInstance().getSoundManager().play(Compat.uiSound(event, 1f, volume));
     }
 
     public static void toggle(boolean on) {

@@ -47,20 +47,20 @@ public final class PingWorldRenderer {
         String dimension = Dimensions.current(mc);
         long now = System.currentTimeMillis();
         long lifetime = PingManager.lifetimeMs();
-        boolean any = PingManager.active().stream().anyMatch(ping -> ping.dimension.equals(dimension));
+        boolean any = PingManager.active().stream().anyMatch(ping -> ping.dimension.equals(dimension) && !hiddenOnSelf(mc, ping));
         if (!any) {
             return;
         }
         WorldOverlay.quads(modelView, out -> {
             for (Ping ping : PingManager.active()) {
-                if (ping.dimension.equals(dimension)) {
+                if (ping.dimension.equals(dimension) && !hiddenOnSelf(mc, ping)) {
                     drawHologram(out, ping, camera, eye, now, lifetime);
                 }
             }
         });
         Matrix4f toScreen = new Matrix4f(Compat.cameraProjection(mc)).mul(modelView);
         for (Ping ping : PingManager.active()) {
-            if (ping.dimension.equals(dimension)) {
+            if (ping.dimension.equals(dimension) && !hiddenOnSelf(mc, ping)) {
                 placeLabel(mc, toScreen, ping, eye, now, lifetime);
             }
         }
@@ -69,6 +69,16 @@ public final class PingWorldRenderer {
     private static float alphaOf(Ping ping, long now, long lifetime) {
         float age = now - ping.createdAt;
         return Math.max(0f, Math.min(1f, (lifetime - age) / FADE_MS));
+    }
+
+    /** Nothing of the hologram may be left when the anchor is right at the camera, or it would fill the screen. */
+    private static float nearCameraFade(Vec3 anchor) {
+        return (float) Math.max(0.0, Math.min(1.0, (anchor.length() - 1.5) / 2.0));
+    }
+
+    /** Your own ping follows you; in first person its hologram sits in your eyes, so only the HUD notice tells you. */
+    private static boolean hiddenOnSelf(Minecraft mc, Ping ping) {
+        return mc.player != null && ping.entityId == mc.player.getId() && mc.options.getCameraType().isFirstPerson();
     }
 
     /** Far pings are drawn nearer along the same line of sight: the look is the same, and they stay inside the far plane. */
@@ -88,6 +98,11 @@ public final class PingWorldRenderer {
             return;
         }
         Vec3 anchor = anchor(ping, eye);
+        float nearCamera = nearCameraFade(anchor);
+        if (nearCamera <= 0f) {
+            return;
+        }
+        alpha *= nearCamera;
         float size = sizeAt(anchor);
         float age = now - ping.createdAt;
         float appear = Math.min(1f, age / APPEAR_MS);
@@ -101,8 +116,8 @@ public final class PingWorldRenderer {
         // Beam: a soft column that dies out towards the top.
         float beamHeight = size * 11f;
         float beamWidth = size * 0.09f;
-        float nearFade = Math.max(MIN_NEAR_FADE, Math.min(1f, (float) anchor.length() / NEAR_FADE_BLOCKS));
-        int beamBottom = argb(ping.color, 0.62f * alpha * nearFade);
+        float beamFade = Math.max(MIN_NEAR_FADE, Math.min(1f, (float) anchor.length() / NEAR_FADE_BLOCKS));
+        int beamBottom = argb(ping.color, 0.62f * alpha * beamFade);
         int beamTop = argb(ping.color, 0f);
         out.addVertex(ax + left.x * beamWidth, ay, az + left.z * beamWidth).setColor(beamBottom);
         out.addVertex(ax - left.x * beamWidth, ay, az - left.z * beamWidth).setColor(beamBottom);
@@ -112,7 +127,7 @@ public final class PingWorldRenderer {
         // Ripple on the ground: a flat diamond ring spreading out and fading, again and again.
         float phase = (age % RIPPLE_PERIOD_MS) / RIPPLE_PERIOD_MS;
         float rippleRadius = size * (0.5f + phase * 2.6f);
-        flatRing(out, ax, ay + 0.03f, az, rippleRadius, size * 0.1f, argb(ping.color, (1f - phase) * 0.85f * alpha * nearFade));
+        flatRing(out, ax, ay + 0.03f, az, rippleRadius, size * 0.1f, argb(ping.color, (1f - phase) * 0.85f * alpha * beamFade));
 
         // The diamond floats above the target and bobs gently, always facing the viewer.
         float bob = (float) Math.sin(age / 420.0) * size * 0.12f;
@@ -171,6 +186,11 @@ public final class PingWorldRenderer {
             return;
         }
         Vec3 anchor = anchor(ping, eye);
+        float nearCamera = nearCameraFade(anchor);
+        if (nearCamera <= 0f) {
+            return;
+        }
+        alpha *= nearCamera;
         float size = sizeAt(anchor);
         Vector4f clip = toScreen.transform(new Vector4f((float) anchor.x, (float) anchor.y + size * 4.9f, (float) anchor.z, 1f));
         if (clip.w <= 0.05f) {

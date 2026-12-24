@@ -429,19 +429,6 @@ public final class SmokeTest {
         return w;
     }
 
-    /** Settings screen with the pointer pinned over one button, to show the hover state without moving the real cursor. */
-    private static final class PinnedPointerSettings extends SettingsScreen {
-        PinnedPointerSettings() {
-            super(null);
-        }
-
-        @Override
-        public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-            IsoButton first = (IsoButton) children().stream().filter(c -> c instanceof IsoButton).skip(1).findFirst().orElse(null);
-            super.extractRenderState(g, first == null ? 0 : first.getX() + 4, first == null ? 0 : first.getY() + 4, partialTick);
-        }
-    }
-
     private static void planCavesOnly() {
         planFreshWorld();
         planTurningSmoothness();
@@ -913,8 +900,8 @@ public final class SmokeTest {
         run("key rebinding", () -> {
             AbstractWidget keyButton = children().stream().filter(c -> c.getClass().getSimpleName().equals("KeyButton")).map(AbstractWidget.class::cast).findFirst().orElseThrow();
             click(keyButton, InputConstants.MOUSE_BUTTON_LEFT);
-            Compat.screen(mc).keyPressed(new KeyEvent(InputConstants.KEY_F7, 0, 0));
-            check("a key can be rebound in game", keyOf(KeyBindings.OPEN_MAP).equals(InputConstants.getKey(new KeyEvent(InputConstants.KEY_F7, 0, 0))));
+            Compat.screen(mc).keyPressed(SmokeCompat.keyEvent(InputConstants.KEY_F7, 0));
+            check("a key can be rebound in game", keyOf(KeyBindings.OPEN_MAP).equals(InputConstants.getKey(SmokeCompat.keyEvent(InputConstants.KEY_F7, 0))));
             widgets(IsoButton.class).stream().filter(b -> b.getMessage().getString().equals(Component.translatable("isomap.settings.reset_tab").getString())).findFirst().ifPresent(b -> click(b, InputConstants.MOUSE_BUTTON_LEFT));
             check("reset tab restores the keys", KeyBindings.OPEN_MAP.isDefault());
         });
@@ -1552,6 +1539,19 @@ public final class SmokeTest {
         });
         waitFor("guest joins", () -> mc.getSingleplayerServer().getPlayerCount() >= 2, 20 * 200);
         run("guest joined", () -> check("second client joined", mc.getSingleplayerServer().getPlayerCount() >= 2));
+        // The other player's marker (a face with a name) and a ping placed on this very player.
+        run("bring the guest near", () -> command("execute as Dev at @s run tp " + GUEST_NAME + " ~6 ~ ~4"));
+        waitFor("guest visible", () -> mc.level != null && mc.level.players().stream()
+                .anyMatch(p -> p.getGameProfile().name().equals(GUEST_NAME)), 20 * 30);
+        sleep(40);
+        shot("31b_other_player_marker");
+        run("ping on yourself", () -> dev.isomap.client.ping.PingClient.receive(new dev.isomap.ping.PingPayload(
+                new java.util.UUID(3L, 4L), "Tester", net.minecraft.resources.Identifier.parse(dev.isomap.client.waypoint.Dimensions.current(mc)),
+                mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.getId())));
+        sleep(20);
+        shot("31c_ping_on_self");
+        run("ping on yourself kept", () -> check("a ping placed on this player stays and follows them",
+                dev.isomap.client.ping.PingManager.active().stream().anyMatch(p -> p.entityId == mc.player.getId())));
         waitFor("ping from guest", () -> pingFrom(GUEST_NAME).isPresent(), 20 * 60);
         run("guest ping", () -> {
             var ping = pingFrom(GUEST_NAME);
@@ -1856,7 +1856,7 @@ public final class SmokeTest {
         shot("39_map_menu_no_rights");
         run("menu escape", () -> {
             MapScreen screen = (MapScreen) Compat.screen(mc);
-            screen.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0));
+            screen.keyPressed(SmokeCompat.keyEvent(InputConstants.KEY_ESCAPE, 0));
             check("Escape closes only the menu", Compat.screen(mc) == screen && screen.menuTarget() == null && find.apply(newLabel) == null);
             screen.mouseClicked(new MouseButtonEvent(at[0], at[1], new MouseButtonInfo(InputConstants.MOUSE_BUTTON_RIGHT, 0)), false);
             screen.mouseReleased(new MouseButtonEvent(at[0], at[1], new MouseButtonInfo(InputConstants.MOUSE_BUTTON_RIGHT, 0)));

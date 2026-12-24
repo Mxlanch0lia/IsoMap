@@ -1,9 +1,21 @@
+## Update of 8 December (same version, new files)
+
+- **Player icon size:** a new slider (50-300%) for your arrow and for other players' markers.
+- **Faces and names:** other players are now shown as the face from their skin, with their name above it. You can switch back to dots or hide the names in settings ("Players").
+- **Fixed:** a ping placed on you no longer covers your screen. Instead a short line at the top tells you who pinged you.
+
 ## What's new
 
 - **Players on the map:** other players nearby now show on the minimap and the full map as dots. Hover a dot on the full map to see the name. Your own arrow stays white, so you never mix yourself up with others. You can turn this off in settings ("Players").
 - **Guild colours with GuildCraft:** if GuildCraft is installed too, each player's dot takes the colour of their guild. Players without a guild stay blue. GuildCraft is optional: IsoMap works the same without it.
 - **New compass:** the N/E/S/W letters that slid around the map's edge are gone. Instead there is a small compass in the corner that turns with your view, like a compass in your hand. It is off by default; turn it on in settings ("Compass").
 - **Waypoint list moved to `U`**, so it no longer clashes with the guild menu on `J`.
+
+## Обновление от 8 декабря (версия та же, файлы новые)
+
+- **Размер значка игрока:** новый ползунок (50-300%) для вашей стрелки и меток других игроков.
+- **Лица и ники:** другие игроки теперь показаны лицом со своего скина, над меткой - ник. Вернуть точки или скрыть ники можно в настройках («Игроки»).
+- **Исправлено:** пинг, поставленный на вас, больше не закрывает экран. Вместо него сверху появляется короткая строка: кто вас отметил.
 
 ## Что нового
 

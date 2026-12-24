@@ -1524,6 +1524,18 @@ public final class SmokeTest {
         });
         waitFor("guest joins", () -> mc.getSingleplayerServer().getPlayerCount() >= 2, 20 * 200);
         run("guest joined", () -> check("second client joined", mc.getSingleplayerServer().getPlayerCount() >= 2));
+        // The other player's marker (a face with a name) and a ping placed on this very player.
+        run("bring the guest near", () -> command("execute as Dev at @s run tp " + GUEST_NAME + " ~6 ~ ~4"));
+        waitFor("guest visible", () -> playerNamed(GUEST_NAME).isPresent(), 20 * 30);
+        sleep(40);
+        shot("31b_other_player_marker");
+        run("ping on yourself", () -> dev.isomap.client.ping.PingClient.receive(new dev.isomap.ping.PingPayload(
+                new java.util.UUID(3L, 4L), "Tester", net.minecraft.resources.ResourceLocation.parse(dev.isomap.client.waypoint.Dimensions.current(mc)),
+                mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.getId())));
+        sleep(20);
+        shot("31c_ping_on_self");
+        run("ping on yourself kept", () -> check("a ping placed on this player stays and follows them",
+                dev.isomap.client.ping.PingManager.active().stream().anyMatch(p -> p.entityId == mc.player.getId())));
         waitFor("ping from guest", () -> pingFrom(GUEST_NAME).isPresent(), 20 * 60);
         run("guest ping", () -> {
             var ping = pingFrom(GUEST_NAME);
