@@ -20,6 +20,7 @@ Your world as a small isometric model in the corner of the screen: real relief, 
 - **2.5D map:** isometric terrain with biome colours and water depth; tree crowns on real trunks, floating blocks, bridges and overhangs instead of pillars down to the ground. 3D can be turned off for a flat map.
 - **Free camera:** turn and tilt with the mouse, from a low angle to straight down.
 - **Full-screen map** that remembers explored chunks between sessions. A right click opens a menu: new waypoint here, or teleport there with cheats.
+- **Navigator:** a route by boat or by horse to any place on the map or to a waypoint, built from the land you have explored, drawn on both maps and rebuilt when you leave it. An optional hologram marks the next turn in the world.
 - **Cave view:** underground, the map shows a section of the caves at your height. Works in the Nether.
 - **Waypoints** with tags, search (`#tag`), colours, their real height, and teleport with cheats or operator rights. Saved per world and server.
 - **Death markers**, created automatically.

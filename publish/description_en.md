@@ -17,6 +17,9 @@ Hold `Left Alt` and move the mouse to turn and tilt the map, from a low angle to
 ### A big map that remembers
 Press `M` for a full-screen map of everything you have explored, even from earlier sessions. Drag to look around, double-click to drop a waypoint, right-click for a quick menu.
 
+### Routes by boat or horse
+Right-click a place on the big map, or use the buttons in the waypoint list, and IsoMap plans the shortest way there: over water for a boat (with a short walk to the shore), or around water, lava, cliffs and trees for a horse. The route is drawn on both maps, rebuilt when you leave it, and built only from the land you have already explored.
+
 ### Caves that make sense
 Go underground and the map switches to a slice of the caves at your height: dark rock, outlined tunnels, floors that warm up near torches and lava. It works in the Nether too.
 

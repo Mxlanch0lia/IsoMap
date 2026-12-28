@@ -2662,7 +2662,8 @@ public final class SmokeTest {
         waitFor("back again", () -> mc.player != null && mc.level != null && mc.screen == null, 20 * 120);
         waitFor("terrain back", () -> MapRuntime.terrain().gpuBufferCount() > 4, 20 * 60);
         run("look far away", () -> MapRuntime.terrain().setScreenView(farX, farZ, 8, 1));
-        waitFor("far place back", () -> MapRuntime.terrain().heightAt(farX, farZ) == height[0], 20 * 20);
+        // The checked square crosses a region border, so wait for all of it, not only the column whose height is read.
+        waitFor("far place back", () -> MapRuntime.terrain().heightAt(farX, farZ) == height[0] && layerSum(farX, farZ) == layerSum[0], 20 * 20);
         run("far check", () -> {
             check("a chunk seen in an earlier session is back on the map", MapRuntime.terrain().heightAt(farX, farZ) == height[0]);
             log("far chunk: height " + MapRuntime.terrain().heightAt(farX, farZ) + ", player at " + mc.player.blockPosition());

@@ -15,6 +15,9 @@ Hold `Left Alt` and move the mouse to turn and tilt the map, from a low angle to
 ### A big map that remembers
 Press `M` for a full-screen map of everything you have explored, even from earlier sessions. Drag to look around, double-click to drop a waypoint, right-click for a quick menu.
 
+### Routes by boat or horse
+Right-click a place on the big map, or use the buttons in the waypoint list, and IsoMap plans the shortest way there: over water for a boat (with a short walk to the shore), or around water, lava, cliffs and trees for a horse. The route is drawn on both maps, rebuilt when you leave it, and built only from the land you have already explored.
+
 ### Caves that make sense
 Go underground and the map switches to a slice of the caves at your height: dark rock, outlined tunnels, floors that warm up near torches and lava. It works in the Nether too.
 
@@ -91,6 +94,9 @@ MIT. The logo and the sounds were made specifically for this mod.
 
 ### Большая карта, которая всё помнит
 `M` открывает карту на весь экран со всем, что вы исследовали, даже в прошлые сессии. Тяните мышью, чтобы осмотреться, двойной клик ставит метку, правый клик открывает быстрое меню.
+
+### Маршрут на лодке или на лошади
+Щёлкните правой кнопкой по месту на большой карте или нажмите кнопку в списке меток, и IsoMap проложит кратчайший путь: по воде для лодки (с коротким пешим участком до берега) или в обход воды, лавы, обрывов и деревьев для лошади. Маршрут виден на обеих картах, перестраивается, если вы с него сошли, и строится только по уже разведанной местности.
 
 ### Понятные пещеры
 Спуститесь под землю, и карта покажет срез пещер на вашей высоте: тёмная порода, контуры проходов, полы теплеют у факелов и лавы. В Незере тоже работает.
