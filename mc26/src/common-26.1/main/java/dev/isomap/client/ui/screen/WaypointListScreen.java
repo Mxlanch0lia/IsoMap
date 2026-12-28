@@ -2,6 +2,8 @@ package dev.isomap.client.ui.screen;
 
 import dev.isomap.client.Compat;
 import net.minecraft.client.input.MouseButtonEvent;
+import dev.isomap.client.nav.Mode;
+import dev.isomap.client.nav.RouteManager;
 import dev.isomap.client.sound.UiSound;
 import dev.isomap.client.ui.Theme;
 import dev.isomap.client.ui.widget.ConfirmButton;
@@ -138,6 +140,12 @@ public class WaypointListScreen extends IsoScreen {
             removeWidget(row.visibility);
             removeWidget(row.edit);
             removeWidget(row.delete);
+            if (row.routeBoat != null) {
+                removeWidget(row.routeBoat);
+            }
+            if (row.routeHorse != null) {
+                removeWidget(row.routeHorse);
+            }
             if (row.teleport != null) {
                 removeWidget(row.teleport);
             }
@@ -159,6 +167,12 @@ public class WaypointListScreen extends IsoScreen {
             addWidget(row.visibility);
             addWidget(row.edit);
             addWidget(row.delete);
+            if (row.routeBoat != null) {
+                addWidget(row.routeBoat);
+            }
+            if (row.routeHorse != null) {
+                addWidget(row.routeHorse);
+            }
             if (row.teleport != null) {
                 addWidget(row.teleport);
             }
@@ -234,6 +248,12 @@ public class WaypointListScreen extends IsoScreen {
                 row.visibility.extractRenderState(g, mouseX, mouseY, partialTick);
                 row.edit.extractRenderState(g, mouseX, mouseY, partialTick);
                 row.delete.extractRenderState(g, mouseX, mouseY, partialTick);
+                if (row.routeBoat != null) {
+                    row.routeBoat.extractRenderState(g, mouseX, mouseY, partialTick);
+                }
+                if (row.routeHorse != null) {
+                    row.routeHorse.extractRenderState(g, mouseX, mouseY, partialTick);
+                }
                 if (row.teleport != null) {
                     row.teleport.extractRenderState(g, mouseX, mouseY, partialTick);
                 }
@@ -256,6 +276,11 @@ public class WaypointListScreen extends IsoScreen {
         final IsoWidget visibility;
         final IsoButton edit;
         final IsoButton delete;
+        /** Route buttons exist only for waypoints of the dimension the player is in. */
+        @Nullable
+        final IsoButton routeBoat;
+        @Nullable
+        final IsoButton routeHorse;
         /** Only exists where the player may teleport. */
         @Nullable
         final IsoButton teleport;
@@ -266,6 +291,19 @@ public class WaypointListScreen extends IsoScreen {
             this.growFactor = 0.006f;
             this.visibility = new VisibilityButton(waypoint);
             this.edit = new IsoButton(0, 0, rowButtonWidth("isomap.waypoints.edit"), ROW_BUTTON, Component.translatable("isomap.waypoints.edit"), b -> openEditor());
+            boolean currentDimension = waypoint.dimension.equals(Dimensions.current(minecraft));
+            this.routeBoat = currentDimension
+                    ? new IsoButton(0, 0, rowButtonWidth("isomap.waypoints.route_boat"), ROW_BUTTON, Component.translatable("isomap.waypoints.route_boat"), b -> {
+                        RouteManager.start(waypoint.x, waypoint.z, Mode.BOAT, waypoint.name);
+                        minecraft.execute(() -> Compat.setScreen(minecraft, null));
+                    })
+                    : null;
+            this.routeHorse = currentDimension
+                    ? new IsoButton(0, 0, rowButtonWidth("isomap.waypoints.route_horse"), ROW_BUTTON, Component.translatable("isomap.waypoints.route_horse"), b -> {
+                        RouteManager.start(waypoint.x, waypoint.z, Mode.HORSE, waypoint.name);
+                        minecraft.execute(() -> Compat.setScreen(minecraft, null));
+                    })
+                    : null;
             this.teleport = WaypointTeleport.isAllowed(minecraft)
                     ? new IsoButton(0, 0, rowButtonWidth("isomap.waypoints.teleport"), ROW_BUTTON, Component.translatable("isomap.waypoints.teleport"), b -> {
                         WaypointTeleport.teleport(minecraft, waypoint);
@@ -295,11 +333,26 @@ public class WaypointListScreen extends IsoScreen {
             delete.setX(right - delete.getWidth());
             edit.setX(delete.getX() - edit.getWidth() - 2);
             visibility.setX(edit.getX() - visibility.getWidth() - 2);
+            int controlsLeft = visibility.getX();
             if (teleport != null) {
-                teleport.setX(visibility.getX() - teleport.getWidth() - 2);
+                teleport.setX(controlsLeft - teleport.getWidth() - 2);
+                controlsLeft = teleport.getX();
                 teleport.setY(buttonY);
                 teleport.visible = visible;
                 teleport.setClip(scroll.top(), scroll.bottom());
+            }
+            if (routeHorse != null) {
+                routeHorse.setX(controlsLeft - routeHorse.getWidth() - 2);
+                controlsLeft = routeHorse.getX();
+                routeHorse.setY(buttonY);
+                routeHorse.visible = visible;
+                routeHorse.setClip(scroll.top(), scroll.bottom());
+            }
+            if (routeBoat != null) {
+                routeBoat.setX(controlsLeft - routeBoat.getWidth() - 2);
+                routeBoat.setY(buttonY);
+                routeBoat.visible = visible;
+                routeBoat.setClip(scroll.top(), scroll.bottom());
             }
             for (IsoWidget button : List.of(visibility, edit, delete)) {
                 button.setY(buttonY);
@@ -327,7 +380,7 @@ public class WaypointListScreen extends IsoScreen {
                 g.outline(swatchX, swatchY, 8, 8, 0xFF000000 | waypoint.color);
             }
             int textX = swatchX + 12;
-            int textRight = (teleport != null ? teleport.getX() : visibility.getX()) - 4;
+            int textRight = controlsLeft() - 4;
             int textW = textRight - textX;
 
             String name = font.plainSubstrByWidth(waypoint.name, Math.max(20, textW * 2 / 3));
@@ -339,6 +392,20 @@ public class WaypointListScreen extends IsoScreen {
             }
             String info = waypoint.x + " " + waypoint.y + " " + waypoint.z + "  " + Dimensions.label(waypoint.dimension).getString() + distanceText();
             g.text(font, font.plainSubstrByWidth(info, textW), textX, getY() + 13, Theme.TEXT_DIM, false);
+        }
+
+        private int controlsLeft() {
+            int left = visibility.getX();
+            if (teleport != null) {
+                left = Math.min(left, teleport.getX());
+            }
+            if (routeHorse != null) {
+                left = Math.min(left, routeHorse.getX());
+            }
+            if (routeBoat != null) {
+                left = Math.min(left, routeBoat.getX());
+            }
+            return left;
         }
 
         private String distanceText() {

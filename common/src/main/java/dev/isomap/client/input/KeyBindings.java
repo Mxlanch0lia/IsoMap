@@ -19,10 +19,11 @@ public final class KeyBindings {
     public static final KeyMapping CAMERA_HOLD = key("camera_hold", GLFW.GLFW_KEY_LEFT_ALT);
     public static final KeyMapping TOP_VIEW = key("top_view", GLFW.GLFW_KEY_Y);
     public static final KeyMapping CAMERA_RESET = key("camera_reset", GLFW.GLFW_KEY_UNKNOWN);
+    public static final KeyMapping CLEAR_ROUTE = key("clear_route", GLFW.GLFW_KEY_UNKNOWN);
 
     public static final List<KeyMapping> ALL = List.of(
             OPEN_MAP, OPEN_SETTINGS, OPEN_WAYPOINTS, CREATE_WAYPOINT, TOGGLE_VISIBLE, PING,
-            ZOOM_IN, ZOOM_OUT, CAMERA_HOLD, TOP_VIEW, CAMERA_RESET);
+            ZOOM_IN, ZOOM_OUT, CAMERA_HOLD, TOP_VIEW, CAMERA_RESET, CLEAR_ROUTE);
 
     private KeyBindings() {}
 

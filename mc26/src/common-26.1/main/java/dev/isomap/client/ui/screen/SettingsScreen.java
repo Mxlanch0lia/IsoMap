@@ -127,6 +127,7 @@ public class SettingsScreen extends IsoScreen {
                 toggle(IsoMapConfig.SHOW_COORDS);
                 toggle(IsoMapConfig.SHOW_BIOME);
                 toggle(IsoMapConfig.SHOW_COMPASS);
+                toggle(IsoMapConfig.ROUTE_HOLOGRAM);
                 toggle(IsoMapConfig.HIDE_WITH_DEBUG);
                 toggle(IsoMapConfig.UI_ANIMATIONS);
             }

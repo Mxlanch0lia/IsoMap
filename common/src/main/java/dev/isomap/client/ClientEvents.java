@@ -1,11 +1,14 @@
 package dev.isomap.client;
 
 import dev.isomap.client.input.KeyBindings;
+import dev.isomap.client.nav.RouteManager;
+import dev.isomap.client.nav.RoutePlanner;
 import dev.isomap.client.ping.PingClient;
 import dev.isomap.client.ping.PingManager;
 import dev.isomap.client.ping.PingWorldRenderer;
 import dev.isomap.client.render.CameraAngles;
 import dev.isomap.client.render.MapRuntime;
+import dev.isomap.client.render.RouteWorldRenderer;
 import dev.isomap.client.sound.UiSound;
 import dev.isomap.client.ui.screen.MapScreen;
 import dev.isomap.client.ui.screen.SettingsScreen;
@@ -40,6 +43,7 @@ public final class ClientEvents {
     public static void onLogin() {
         Minecraft mc = Minecraft.getInstance();
         WaypointStore.get().open(WaypointStore.worldKey(mc));
+        RouteManager.open(WaypointStore.worldKey(mc));
         DeathTracker.reset();
     }
 
@@ -48,6 +52,7 @@ public final class ClientEvents {
         saveZoom();
         IsoMapConfig.save();
         WaypointStore.get().close();
+        RouteManager.close();
         PingClient.reset();
         DeathTracker.reset();
         // May run off the render thread during shutdown paths; GPU work must not.
@@ -57,6 +62,8 @@ public final class ClientEvents {
     public static void onClientTick() {
         Minecraft mc = Minecraft.getInstance();
         MapRuntime.terrain().tick(mc);
+        RoutePlanner.tick(mc);
+        RouteManager.tick(mc);
         DeathTracker.tick(mc);
         PingManager.tick(mc);
         handleKeys(mc);
@@ -116,6 +123,9 @@ public final class ClientEvents {
             MapRuntime.hudView().setZoomTarget(IsoMapConfig.STATE_ZOOM.getDefault());
             UiSound.CLICK.play();
         }
+        while (KeyBindings.CLEAR_ROUTE.consumeClick()) {
+            RouteManager.clear();
+        }
         if (KeyBindings.ZOOM_IN.isDown()) {
             MapRuntime.hudView().multiplyZoom(ZOOM_KEY_FACTOR_PER_TICK);
         }
@@ -161,6 +171,7 @@ public final class ClientEvents {
     /** After the level is drawn, with the model-view matrix it was drawn with. */
     public static void onRenderLevel(Camera camera, Matrix4f modelView) {
         PingWorldRenderer.render(camera, modelView);
+        RouteWorldRenderer.render(camera, modelView);
     }
 
     /** Before anything of the frame is drawn. */

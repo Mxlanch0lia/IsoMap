@@ -7,6 +7,7 @@ import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -52,6 +53,11 @@ final class ChunkSampler {
         int baseZ = chunk.getPos().getMinBlockZ();
         int minY = level.getMinY();
         boolean slicing = scanFrom != SURFACE;
+        byte[] surface = slicing ? null : new byte[256];
+        short[] floors = slicing ? null : new short[256];
+        if (floors != null) {
+            Arrays.fill(floors, ChunkSnapshot.NO_DATA);
+        }
         // A cave slice shows what is under one plane, so a stack of layers has no meaning there.
         boolean readLayers = !slicing && IsoMapConfig.TERRAIN_LAYERS.getAsBoolean();
         boolean anyLayers = false;
@@ -66,6 +72,10 @@ final class ChunkSampler {
                 int wz = baseZ + lz;
                 int y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz);
                 int lowest = minY;
+
+                if (!slicing) {
+                    scanSurface(level, chunk, pos, wx, wz, y, minY, index, surface, floors);
+                }
 
                 if (slicing) {
                     y = Math.min(y, scanFrom);
@@ -108,7 +118,77 @@ final class ChunkSampler {
                 }
             }
         }
-        return new ChunkSnapshot(heights, colors, anyLayers ? copyLayers(extra) : null, scanFrom, generation, now);
+        return new ChunkSnapshot(heights, colors, anyLayers ? copyLayers(extra) : null, surface, floors, scanFrom, generation, now);
+    }
+
+    /**
+     * Finds the walkable floor of one column and records what it is: land, water, ice, lava or a hazard, whether the
+     * two blocks above it are blocked, and the floor's Y.
+     */
+    private static void scanSurface(ClientLevel level, LevelChunk chunk, BlockPos.MutableBlockPos pos, int wx, int wz, int topY, int minY,
+            int index, byte[] surface, short[] floors) {
+        int hazard1 = Integer.MIN_VALUE;
+        int hazard2 = Integer.MIN_VALUE;
+        int floor = Integer.MIN_VALUE;
+        for (int y = topY; y >= minY; y--) {
+            pos.set(wx, y, wz);
+            BlockState candidate = chunk.getBlockState(pos);
+            // A boat pushes through lily pads, so the water under them is the floor.
+            if (candidate.isAir() || candidate.is(BlockTags.LEAVES) || candidate.is(BlockTags.LOGS) || candidate.is(Blocks.LILY_PAD)) {
+                continue;
+            }
+            if (!candidate.getFluidState().isEmpty() || !candidate.getCollisionShape(level, pos).isEmpty()) {
+                floor = y;
+                break;
+            }
+            if (isHazard(candidate)) {
+                hazard2 = hazard1;
+                hazard1 = y;
+            }
+        }
+        if (floor == Integer.MIN_VALUE) {
+            return;
+        }
+        pos.set(wx, floor, wz);
+        BlockState floorState = chunk.getBlockState(pos);
+        boolean hazardAbove = hazard1 == floor + 1 || hazard1 == floor + 2 || hazard2 == floor + 1 || hazard2 == floor + 2;
+        int kind;
+        int depth = 0;
+        if (floorState.getFluidState().is(FluidTags.WATER)) {
+            kind = Surface.WATER;
+            for (int y = floor; y >= minY && depth < 15; y--) {
+                pos.set(wx, y, wz);
+                if (!chunk.getBlockState(pos).getFluidState().is(FluidTags.WATER)) {
+                    break;
+                }
+                depth++;
+            }
+        } else if (floorState.getFluidState().is(FluidTags.LAVA)) {
+            kind = Surface.LAVA;
+        } else if (floorState.is(BlockTags.ICE)) {
+            kind = Surface.ICE;
+        } else if (floorState.is(Blocks.CACTUS) || floorState.is(Blocks.MAGMA_BLOCK) || floorState.is(Blocks.CAMPFIRE)
+                || floorState.is(Blocks.SOUL_CAMPFIRE) || floorState.is(Blocks.POINTED_DRIPSTONE) || hazardAbove) {
+            kind = Surface.HAZARD;
+        } else {
+            kind = Surface.LAND;
+        }
+        boolean blocked = false;
+        for (int dy = 1; dy <= 2; dy++) {
+            pos.set(wx, floor + dy, wz);
+            BlockState above = chunk.getBlockState(pos);
+            if (above.getFluidState().isEmpty() && !above.is(Blocks.LILY_PAD) && !above.getCollisionShape(level, pos).isEmpty()) {
+                blocked = true;
+                break;
+            }
+        }
+        surface[index] = Surface.pack(kind, blocked, depth);
+        floors[index] = (short) floor;
+    }
+
+    private static boolean isHazard(BlockState state) {
+        return state.is(Blocks.SWEET_BERRY_BUSH) || state.is(Blocks.POWDER_SNOW) || state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE)
+                || state.is(Blocks.WITHER_ROSE) || state.is(Blocks.COBWEB);
     }
 
     /**

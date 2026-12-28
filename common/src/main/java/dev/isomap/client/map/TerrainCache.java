@@ -128,7 +128,7 @@ public final class TerrainCache {
         }
     }
 
-    static long chunkKey(int chunkX, int chunkZ) {
+    public static long chunkKey(int chunkX, int chunkZ) {
         return ((long) chunkX & 0xFFFFFFFFL) | ((long) chunkZ << 32);
     }
 
@@ -567,6 +567,67 @@ public final class TerrainCache {
         ChunkSnapshot snapshot = snapshots.get(chunkKey(blockX >> 4, blockZ >> 4));
         int column = ChunkSnapshot.index(blockX & 15, blockZ & 15);
         return snapshot == null || !snapshot.isShownFor(scanFrom) || snapshot.heights[column] == ChunkSnapshot.NO_DATA ? 0 : snapshot.layerCount(column);
+    }
+
+    /** Surface type of a column, or {@link Surface#UNKNOWN} if it has not been seen. Client thread only. */
+    public byte surfaceAt(int blockX, int blockZ) {
+        ChunkSnapshot snapshot = surfaceSnapshotAt(blockX >> 4, blockZ >> 4);
+        return snapshot == null ? (byte) Surface.UNKNOWN : snapshot.surface[ChunkSnapshot.index(blockX & 15, blockZ & 15)];
+    }
+
+    /** Y of the floor block of a column, or {@link ChunkSnapshot#NO_DATA} if it has not been seen. Client thread only. */
+    public int floorAt(int blockX, int blockZ) {
+        ChunkSnapshot snapshot = surfaceSnapshotAt(blockX >> 4, blockZ >> 4);
+        return snapshot == null ? ChunkSnapshot.NO_DATA : snapshot.floors[ChunkSnapshot.index(blockX & 15, blockZ & 15)];
+    }
+
+    @Nullable
+    private ChunkSnapshot surfaceSnapshotAt(int chunkX, int chunkZ) {
+        ChunkSnapshot snapshot = snapshots.get(chunkKey(chunkX, chunkZ));
+        if (snapshot != null && snapshot.scanFrom == ChunkSampler.SURFACE) {
+            return snapshot;
+        }
+        return explored.surfaceSnapshot(chunkX, chunkZ);
+    }
+
+    /**
+     * Collects surface snapshots for every chunk in the rectangle into {@code into}. Chunks whose region is not in memory
+     * yet are requested and counted as pending. Client thread only.
+     *
+     * @return number of chunks still waiting for their explored region to load
+     */
+    public int collectSurface(int minCx, int minCz, int maxCx, int maxCz, Map<Long, ChunkSnapshot> into) {
+        int pending = 0;
+        for (int cz = minCz; cz <= maxCz; cz++) {
+            for (int cx = minCx; cx <= maxCx; cx++) {
+                long key = chunkKey(cx, cz);
+                if (into.containsKey(key)) {
+                    continue;
+                }
+                ChunkSnapshot current = snapshots.get(key);
+                if (current != null && current.scanFrom == ChunkSampler.SURFACE) {
+                    into.put(key, current);
+                } else if (explored.regionReady(cx, cz)) {
+                    ChunkSnapshot stored = explored.surfaceSnapshot(cx, cz);
+                    if (stored != null) {
+                        into.put(key, stored);
+                    }
+                } else {
+                    explored.ensureLoaded(cx, cz);
+                    pending++;
+                }
+            }
+        }
+        return pending;
+    }
+
+    /** Keeps explored regions overlapping this chunk rectangle in memory while a route gathers terrain. */
+    public void pinSurface(int minCx, int minCz, int maxCx, int maxCz) {
+        explored.pin(minCx, minCz, maxCx, maxCz);
+    }
+
+    public void unpinSurface() {
+        explored.unpin();
     }
 
     /** Vertices of all uploaded meshes; lets the QA harness weigh the cost of layers. */

@@ -36,6 +36,7 @@ public final class HudOverlay {
 
     public static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
+        RouteRenderer.lastRouteLine = null;
         PingNotice.render(g);
         if (!MapRuntime.isHudVisible(mc) || MapRuntime.isScreenViewActive()) {
             wasVisible = false;
@@ -53,7 +54,9 @@ public final class HudOverlay {
         float fade = IsoMapConfig.UI_ANIMATIONS.getAsBoolean() ? Math.min(1f, (now - visibleSince) / (float) FADE_NANOS) : 1f;
 
         int size = clampedSize(mc);
-        int infoLines = (IsoMapConfig.SHOW_COORDS.getAsBoolean() ? 1 : 0) + (IsoMapConfig.SHOW_BIOME.getAsBoolean() ? 1 : 0);
+        RouteRenderer.RouteLine routeLine = RouteRenderer.routeLine();
+        int infoLines = (IsoMapConfig.SHOW_COORDS.getAsBoolean() ? 1 : 0) + (IsoMapConfig.SHOW_BIOME.getAsBoolean() ? 1 : 0)
+                + (routeLine != null ? 1 : 0);
         int infoHeight = infoLines * LINE_HEIGHT;
         int screenW = mc.getWindow().getGuiScaledWidth();
         int screenH = mc.getWindow().getGuiScaledHeight();
@@ -79,6 +82,7 @@ public final class HudOverlay {
         float partial = delta.getGameTimeDeltaPartialTick(false);
         MapView view = MapRuntime.hudView();
         g.enableScissor(x, y, x + size, y + size);
+        RouteRenderer.draw(g, view, cx, cy, half, half, fade);
         MarkerRenderer.drawWaypoints(g, view, cx, cy, half, half, fade, Double.NaN, Double.NaN);
         MarkerRenderer.drawPings(g, view, cx, cy, half, half, fade);
         MarkerRenderer.drawOtherPlayers(g, view, cx, cy, half, half, fade, partial, Double.NaN, Double.NaN);
@@ -91,11 +95,12 @@ public final class HudOverlay {
         }
 
         if (infoLines > 0) {
-            drawInfo(g, mc, player, x, y + size + margin, size, infoLines, fade);
+            drawInfo(g, mc, player, x, y + size + margin, size, infoLines, fade, routeLine);
         }
     }
 
-    private static void drawInfo(GuiGraphics g, Minecraft mc, LocalPlayer player, int x, int y, int width, int lines, float fade) {
+    private static void drawInfo(GuiGraphics g, Minecraft mc, LocalPlayer player, int x, int y, int width, int lines, float fade,
+            RouteRenderer.RouteLine routeLine) {
         Font font = mc.font;
         g.fill(x, y, x + width, y + lines * LINE_HEIGHT, Theme.withAlpha(0xA00E1013, fade));
         int lineY = y + 2;
@@ -107,6 +112,13 @@ public final class HudOverlay {
         if (IsoMapConfig.SHOW_BIOME.getAsBoolean()) {
             String text = font.plainSubstrByWidth(biomeName(mc, player), width - 4);
             g.drawString(font, text, x + (width - font.width(text)) / 2, lineY, Theme.withAlpha(Theme.TEXT_DIM, fade), false);
+            lineY += LINE_HEIGHT;
+        }
+        if (routeLine != null) {
+            RouteRenderer.lastRouteLine = routeLine.text();
+            String text = font.plainSubstrByWidth(routeLine.text(), width - 4);
+            g.drawString(font, text, x + (width - font.width(text)) / 2, lineY,
+                    Theme.withAlpha(0xFF000000 | routeLine.rgb(), fade), false);
         }
     }
 

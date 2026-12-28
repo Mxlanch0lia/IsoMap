@@ -12,6 +12,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
@@ -27,13 +28,14 @@ import javax.annotation.Nullable;
  * <p>One compressed file per 32x32 chunks and per dimension. Files are read and written on one background thread, in the
  * order requested, so a read that follows a write always sees it. All methods run on the client thread.
  */
-final class ExploredStore {
+public final class ExploredStore {
     private static final int REGION_CHUNKS = 32;
     private static final int REGION_SLOTS = REGION_CHUNKS * REGION_CHUNKS;
     private static final int MAGIC = 0x49534D50;
-    private static final int FORMAT_VERSION = 2;
+    private static final int FORMAT_VERSION = 3;
     private static final int FIRST_READABLE_VERSION = 1;
     private static final int LAYERS_VERSION = 2;
+    private static final int SURFACE_VERSION = 3;
     private static final int COLUMNS = 256;
     private static final int GENERATION_FROM_DISK = -1;
     private static final long SHUTDOWN_WAIT_SECONDS = 10L;
@@ -50,6 +52,11 @@ final class ExploredStore {
     private Path directory;
     /** Bumped on every close, so reads started for the previous dimension are thrown away. */
     private int session;
+    private boolean pinned;
+    private int pinMinCx;
+    private int pinMinCz;
+    private int pinMaxCx;
+    private int pinMaxCz;
 
     private static final class Region {
         final int x;
@@ -91,6 +98,28 @@ final class ExploredStore {
         loaded.clear();
         directory = null;
         session++;
+        pinned = false;
+    }
+
+    /** Keeps regions overlapping this chunk rectangle in memory until {@link #unpin()}. */
+    void pin(int minCx, int minCz, int maxCx, int maxCz) {
+        pinned = true;
+        pinMinCx = Math.min(minCx, maxCx);
+        pinMaxCx = Math.max(minCx, maxCx);
+        pinMinCz = Math.min(minCz, maxCz);
+        pinMaxCz = Math.max(minCz, maxCz);
+    }
+
+    void unpin() {
+        pinned = false;
+    }
+
+    private boolean overlapsPin(Region region) {
+        int minCx = region.x * REGION_CHUNKS;
+        int minCz = region.z * REGION_CHUNKS;
+        int maxCx = minCx + REGION_CHUNKS - 1;
+        int maxCz = minCz + REGION_CHUNKS - 1;
+        return minCx <= pinMaxCx && maxCx >= pinMinCx && minCz <= pinMaxCz && maxCz >= pinMinCz;
     }
 
     private Region region(int chunkX, int chunkZ) {
@@ -128,9 +157,25 @@ final class ExploredStore {
         int slot = slot(chunkX, chunkZ);
         ChunkSnapshot old = region.chunks[slot];
         region.chunks[slot] = snapshot;
-        if (old == null || old.contentHash != snapshot.contentHash) {
+        if (old == null || old.contentHash != snapshot.contentHash || old.surfaceHash != snapshot.surfaceHash) {
             region.dirty = true;
         }
+    }
+
+    /** Whether this chunk's region is in memory and its saved read has finished. */
+    boolean regionReady(int chunkX, int chunkZ) {
+        Region region = regions.get(TerrainCache.chunkKey(regionOf(chunkX), regionOf(chunkZ)));
+        return region != null && region.ready;
+    }
+
+    /** The saved surface snapshot of a chunk if its region is in memory and ready; never starts a read. */
+    @Nullable
+    ChunkSnapshot surfaceSnapshot(int chunkX, int chunkZ) {
+        Region region = regions.get(TerrainCache.chunkKey(regionOf(chunkX), regionOf(chunkZ)));
+        if (region == null || !region.ready) {
+            return null;
+        }
+        return region.chunks[slot(chunkX, chunkZ)];
     }
 
     /** Whether nothing is known yet about this chunk's surface. An unfinished read counts as known, for now. */
@@ -194,6 +239,9 @@ final class ExploredStore {
         var iterator = regions.long2ObjectEntrySet().iterator();
         while (iterator.hasNext()) {
             Region region = iterator.next().getValue();
+            if (pinned && overlapsPin(region)) {
+                continue;
+            }
             int cx = region.x * REGION_CHUNKS + REGION_CHUNKS / 2;
             int cz = region.z * REGION_CHUNKS + REGION_CHUNKS / 2;
             boolean nearFirst = Math.max(Math.abs(cx - centerX), Math.abs(cz - centerZ)) <= keepChunks;
@@ -242,7 +290,15 @@ final class ExploredStore {
                 }
                 // Chunks saved by older versions have no layers until the player sees them again.
                 ChunkSnapshot.Layers layers = version >= LAYERS_VERSION && in.readBoolean() ? readLayers(in) : null;
-                chunks[slot] = new ChunkSnapshot(heights, colors, layers, ChunkSampler.SURFACE, GENERATION_FROM_DISK, 0L);
+                // Chunks saved before surface types were stored come back as unknown until the player sees them again.
+                byte[] surface = null;
+                short[] floors = null;
+                if (version >= SURFACE_VERSION) {
+                    surface = new byte[COLUMNS];
+                    in.readFully(surface);
+                    floors = readShorts(in, COLUMNS);
+                }
+                chunks[slot] = new ChunkSnapshot(heights, colors, layers, surface, floors, ChunkSampler.SURFACE, GENERATION_FROM_DISK, 0L);
             }
         } catch (IOException | RuntimeException e) {
             // A damaged file only costs that piece of the map, and it is kept in case it can be recovered.
@@ -291,6 +347,81 @@ final class ExploredStore {
         }
     }
 
+    /**
+     * Checks that a hand-written format version 2 file still reads as UNKNOWN surface data and that version 3 surface and
+     * floors round-trip through {@link #write} and {@link #read}. Returns null when both hold, otherwise an error message.
+     */
+    @Nullable
+    public static String formatSelfCheck(Path dir) {
+        Path legacy = dir.resolve("selfcheck-v2.bin");
+        Path current = dir.resolve("selfcheck-v3.bin");
+        try {
+            Files.createDirectories(dir);
+            try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(new BufferedOutputStream(Files.newOutputStream(legacy))))) {
+                out.writeInt(MAGIC);
+                out.writeInt(2);
+                out.writeInt(1);
+                out.writeShort(5);
+                for (int c = 0; c < COLUMNS; c++) {
+                    out.writeShort(0);
+                }
+                for (int c = 0; c < COLUMNS; c++) {
+                    out.writeInt(0);
+                }
+                out.writeBoolean(false);
+            }
+            ChunkSnapshot old = read(legacy)[5];
+            if (old == null) {
+                return "a version 2 file did not yield its chunk";
+            }
+            for (int c = 0; c < COLUMNS; c++) {
+                if (old.surface[c] != Surface.pack(Surface.UNKNOWN, false, 0)) {
+                    return "version 2 surface column " + c + " is not UNKNOWN";
+                }
+                if (old.floors[c] != ChunkSnapshot.NO_DATA) {
+                    return "version 2 floor column " + c + " is not NO_DATA";
+                }
+            }
+            ChunkSnapshot[] chunks = new ChunkSnapshot[REGION_SLOTS];
+            short[] heights = new short[COLUMNS];
+            int[] colors = new int[COLUMNS];
+            byte[] surface = new byte[COLUMNS];
+            short[] floors = new short[COLUMNS];
+            for (int c = 0; c < COLUMNS; c++) {
+                surface[c] = Surface.pack(Surface.WATER, (c & 1) != 0, c % 16);
+                floors[c] = (short) (c - 64);
+            }
+            chunks[3] = new ChunkSnapshot(heights, colors, null, surface, floors, ChunkSampler.SURFACE, GENERATION_FROM_DISK, 0L);
+            write(current, chunks, false);
+            ChunkSnapshot restored = read(current)[3];
+            if (restored == null) {
+                return "a version 3 file did not yield its chunk";
+            }
+            if (!Arrays.equals(restored.surface, surface)) {
+                return "version 3 surface did not survive the round trip";
+            }
+            if (!Arrays.equals(restored.floors, floors)) {
+                return "version 3 floors did not survive the round trip";
+            }
+            return null;
+        } catch (IOException | RuntimeException e) {
+            return "explored map self check failed: " + e;
+        } finally {
+            deleteQuietly(legacy);
+            deleteQuietly(current);
+            deleteQuietly(legacy.resolveSibling(legacy.getFileName() + ".tmp"));
+            deleteQuietly(current.resolveSibling(current.getFileName() + ".tmp"));
+        }
+    }
+
+    private static void deleteQuietly(Path file) {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException ignored) {
+            // The self check already has its result; a leftover temp file costs nothing.
+        }
+    }
+
     private static void setAside(Path file) {
         try {
             Files.move(file, file.resolveSibling(file.getFileName() + ".corrupt-" + System.currentTimeMillis()));
@@ -335,6 +466,8 @@ final class ExploredStore {
                         if (snapshot.layers != null) {
                             writeLayers(out, snapshot.layers);
                         }
+                        out.write(snapshot.surface);
+                        writeShorts(out, snapshot.floors);
                     }
                 }
             }

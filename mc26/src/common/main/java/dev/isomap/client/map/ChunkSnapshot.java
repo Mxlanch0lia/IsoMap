@@ -35,16 +35,32 @@ public final class ChunkSnapshot {
     public final int[] colors;
     @Nullable
     final Layers layers;
+    public final byte[] surface;
+    public final short[] floors;
     public final int contentHash;
+    public final int surfaceHash;
     public final int scanFrom;
     public final int scanGeneration;
     public final long sampledAt;
 
-    ChunkSnapshot(short[] heights, int[] colors, @Nullable Layers layers, int scanFrom, int scanGeneration, long sampledAt) {
+    ChunkSnapshot(short[] heights, int[] colors, @Nullable Layers layers, @Nullable byte[] surface, @Nullable short[] floors,
+            int scanFrom, int scanGeneration, long sampledAt) {
         this.heights = heights;
         this.colors = colors;
         this.layers = layers;
+        if (surface == null) {
+            this.surface = new byte[256];
+        } else {
+            this.surface = surface;
+        }
+        if (floors == null) {
+            this.floors = new short[this.surface.length];
+            Arrays.fill(this.floors, NO_DATA);
+        } else {
+            this.floors = floors;
+        }
         this.contentHash = 31 * (31 * Arrays.hashCode(heights) + Arrays.hashCode(colors)) + (layers == null ? 0 : layers.hash());
+        this.surfaceHash = 31 * Arrays.hashCode(this.surface) + Arrays.hashCode(this.floors);
         this.scanFrom = scanFrom;
         this.scanGeneration = scanGeneration;
         this.sampledAt = sampledAt;

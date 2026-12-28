@@ -7,9 +7,19 @@ import net.minecraft.client.input.MouseButtonInfo;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.isomap.IsoMap;
 import dev.isomap.client.ClientEvents;
+import dev.isomap.client.nav.Leg;
+import dev.isomap.client.nav.Mode;
+import dev.isomap.client.nav.PathFinderSelfCheck;
+import dev.isomap.client.nav.Route;
+import dev.isomap.client.nav.RouteManager;
+import dev.isomap.client.nav.RoutePlanner;
+import dev.isomap.client.nav.RoutePoint;
+import dev.isomap.client.nav.RouteProgress;
 import dev.isomap.client.input.KeyBindings;
 import dev.isomap.client.render.CameraAngles;
 import dev.isomap.client.render.MapRuntime;
+import dev.isomap.client.render.RouteRenderer;
+import dev.isomap.client.render.RouteWorldRenderer;
 import dev.isomap.client.sound.UiSound;
 import dev.isomap.client.ui.screen.MapScreen;
 import dev.isomap.client.ui.screen.SettingsScreen;
@@ -19,6 +29,7 @@ import dev.isomap.client.ui.widget.IsoButton;
 import dev.isomap.client.ui.widget.IsoSlider;
 import dev.isomap.client.ui.widget.IsoToggle;
 import dev.isomap.client.ui.widget.TagChip;
+import dev.isomap.client.waypoint.Dimensions;
 import dev.isomap.client.waypoint.Waypoint;
 import dev.isomap.client.waypoint.WaypointFilter;
 import dev.isomap.client.waypoint.WaypointStore;
@@ -215,6 +226,11 @@ public final class SmokeTest {
                     // A short run for chasing one problem: a fresh world, layers, teleport and the map menu.
                     planFreshWorld();
                     planLayers();
+                    planSurfaceTypes();
+                    planRouteFinder();
+                    planRouteUi();
+                    planRouteDrawing();
+                    planRouteFollowing();
                     planTeleport();
                     planMapMenu();
                 } else if (ONLY.equals("compat")) {
@@ -1142,6 +1158,11 @@ public final class SmokeTest {
         sleep(80);
 
         planLayers();
+        planSurfaceTypes();
+        planRouteFinder();
+        planRouteUi();
+        planRouteDrawing();
+        planRouteFollowing();
         planWalkSmoothness();
         planTeleport();
         planMapMenu();
@@ -1282,6 +1303,411 @@ public final class SmokeTest {
         return dev.isomap.client.ping.PingManager.active().stream().filter(p -> p.senderName.equals(name)).findFirst();
     }
 
+    /** What each walking surface is made of: water depth, ice, lava, hazards, blocked columns and their floors. */
+    private static void planSurfaceTypes() {
+        Minecraft mc = mc();
+        final int ground = 240;
+        final int poolX = 6;
+        final int poolZ = 6;
+        final int lavaX = 9;
+        final int lavaZ = 6;
+        final int iceX = 11;
+        final int iceZ = 6;
+        final int cactusX = 13;
+        final int cactusZ = 6;
+        final int logX = 5;
+        final int logZ = 10;
+        final int plainX = 9;
+        final int plainZ = 10;
+        run("surface setup", () -> {
+            playerCommand("gamemode spectator");
+            playerCommand("tp @s 0.5 110 0.5");
+            playerCommand("fill 4 238 4 14 244 11 minecraft:air");
+            playerCommand("fill 4 238 4 14 239 11 minecraft:stone");
+            playerCommand("fill 4 240 4 14 240 11 minecraft:grass_block");
+            playerCommand("fill 5 239 5 7 240 7 minecraft:water");
+            playerCommand("setblock 9 240 6 minecraft:lava");
+            playerCommand("setblock 11 241 6 minecraft:blue_ice");
+            playerCommand("setblock 13 240 6 minecraft:sand");
+            playerCommand("setblock 13 241 6 minecraft:cactus");
+            playerCommand("fill 5 241 10 5 243 10 minecraft:oak_log");
+        });
+        waitFor("surface sampled", () -> {
+            byte pool = MapRuntime.terrain().surfaceAt(poolX, poolZ);
+            byte log = MapRuntime.terrain().surfaceAt(logX, logZ);
+            return dev.isomap.client.map.Surface.kind(pool) == dev.isomap.client.map.Surface.WATER
+                    && dev.isomap.client.map.Surface.waterDepth(pool) >= 2
+                    && MapRuntime.terrain().floorAt(poolX, poolZ) == ground
+                    && dev.isomap.client.map.Surface.kind(MapRuntime.terrain().surfaceAt(lavaX, lavaZ)) == dev.isomap.client.map.Surface.LAVA
+                    && dev.isomap.client.map.Surface.kind(MapRuntime.terrain().surfaceAt(iceX, iceZ)) == dev.isomap.client.map.Surface.ICE
+                    && dev.isomap.client.map.Surface.kind(MapRuntime.terrain().surfaceAt(cactusX, cactusZ)) == dev.isomap.client.map.Surface.HAZARD
+                    && MapRuntime.terrain().floorAt(cactusX, cactusZ) == ground + 1
+                    && dev.isomap.client.map.Surface.blocked(log)
+                    && MapRuntime.terrain().floorAt(logX, logZ) == ground;
+        }, 20 * 15);
+        run("surface checks", () -> {
+            byte pool = MapRuntime.terrain().surfaceAt(poolX, poolZ);
+            byte lava = MapRuntime.terrain().surfaceAt(lavaX, lavaZ);
+            byte ice = MapRuntime.terrain().surfaceAt(iceX, iceZ);
+            byte cactus = MapRuntime.terrain().surfaceAt(cactusX, cactusZ);
+            byte log = MapRuntime.terrain().surfaceAt(logX, logZ);
+            byte plain = MapRuntime.terrain().surfaceAt(plainX, plainZ);
+            int clientGround = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, plainX, plainZ) - 1;
+            log("surface checks: ground=" + ground + " clientGround=" + clientGround + " pool=" + pool + " lava=" + lava + " ice=" + ice
+                    + " cactus=" + cactus + " log=" + log + " plain=" + plain);
+            check("pool centre is water at least 2 deep (" + dev.isomap.client.map.Surface.waterDepth(pool) + ")",
+                    dev.isomap.client.map.Surface.kind(pool) == dev.isomap.client.map.Surface.WATER
+                            && dev.isomap.client.map.Surface.waterDepth(pool) >= 2);
+            check("pool floor is the top water block (" + MapRuntime.terrain().floorAt(poolX, poolZ) + " / " + ground + ")",
+                    MapRuntime.terrain().floorAt(poolX, poolZ) == ground);
+            check("lava is LAVA", dev.isomap.client.map.Surface.kind(lava) == dev.isomap.client.map.Surface.LAVA);
+            check("blue ice is ICE", dev.isomap.client.map.Surface.kind(ice) == dev.isomap.client.map.Surface.ICE);
+            check("cactus on sand is HAZARD with the cactus as floor (" + MapRuntime.terrain().floorAt(cactusX, cactusZ) + " / " + (ground + 1) + ")",
+                    dev.isomap.client.map.Surface.kind(cactus) == dev.isomap.client.map.Surface.HAZARD
+                            && MapRuntime.terrain().floorAt(cactusX, cactusZ) == ground + 1);
+            check("an oak log column is blocked and keeps the grass as floor (" + MapRuntime.terrain().floorAt(logX, logZ) + " / " + ground + ")",
+                    dev.isomap.client.map.Surface.blocked(log) && dev.isomap.client.map.Surface.kind(log) == dev.isomap.client.map.Surface.LAND
+                            && MapRuntime.terrain().floorAt(logX, logZ) == ground);
+            check("plain grass is open LAND (" + MapRuntime.terrain().floorAt(plainX, plainZ) + " / " + ground + ")",
+                    dev.isomap.client.map.Surface.kind(plain) == dev.isomap.client.map.Surface.LAND
+                            && !dev.isomap.client.map.Surface.blocked(plain) && MapRuntime.terrain().floorAt(plainX, plainZ) == ground);
+        });
+        run("surface format self check", () -> {
+            Path dir = Platform.get().gameDir().resolve("isomap").resolve("selfcheck");
+            String error = dev.isomap.client.map.ExploredStore.formatSelfCheck(dir);
+            if (error != null) {
+                log("explored format self check: " + error);
+            }
+            check("explored format v2 still reads and v3 round-trips", error == null);
+        });
+        run("surface cleanup", () -> playerCommand("fill 4 238 4 14 244 11 minecraft:air"));
+        waitFor("surface cleanup resampled", () -> MapRuntime.terrain().heightAt(plainX, plainZ) < ground - 10, 20 * 15);
+    }
+
+    /** Route finder synthetic checks, then an in-world boat and horse route across a floating platform split by water. */
+    private static void planRouteFinder() {
+        final int ground = 240;
+        final int startX = 23;
+        final int startZ = 30;
+        final int targetX = 57;
+        final int targetZ = 30;
+        final int channelMinX = 38;
+        final int channelMaxX = 41;
+        run("route finder self check", () -> {
+            List<String> failures = PathFinderSelfCheck.run();
+            for (String failure : failures) {
+                log("path finder self check: " + failure);
+            }
+            check("path finder self check", failures.isEmpty());
+        });
+        run("route finder setup", () -> {
+            playerCommand("gamemode spectator");
+            playerCommand("tp @s 0.5 110 0.5");
+            playerCommand("fill 19 236 19 61 246 41 minecraft:air");
+            playerCommand("fill 20 238 20 60 239 40 minecraft:stone");
+            playerCommand("fill 20 240 20 60 240 40 minecraft:grass_block");
+            playerCommand("fill " + channelMinX + " 239 20 " + channelMaxX + " 240 40 minecraft:water");
+        });
+        waitFor("route finder channel sampled", () -> {
+            byte water = MapRuntime.terrain().surfaceAt(channelMinX + 1, startZ);
+            return dev.isomap.client.map.Surface.kind(water) == dev.isomap.client.map.Surface.WATER
+                    && dev.isomap.client.map.Surface.waterDepth(water) >= 2
+                    && dev.isomap.client.map.Surface.kind(MapRuntime.terrain().surfaceAt(startX, startZ)) == dev.isomap.client.map.Surface.LAND
+                    && dev.isomap.client.map.Surface.kind(MapRuntime.terrain().surfaceAt(targetX, targetZ)) == dev.isomap.client.map.Surface.LAND
+                    && MapRuntime.terrain().floorAt(startX, startZ) == ground
+                    && MapRuntime.terrain().floorAt(channelMinX + 1, startZ) == ground
+                    && MapRuntime.terrain().floorAt(targetX, targetZ) == ground;
+        }, 20 * 15);
+        run("route finder boat request", () -> RoutePlanner.request(startX, startZ, targetX, targetZ, Mode.BOAT));
+        waitFor("route finder boat done", () -> !RoutePlanner.busy() && RoutePlanner.current() != null, 20 * 10);
+        run("route finder boat check", () -> {
+            Route route = RoutePlanner.current();
+            log("route finder boat: status=" + (route == null ? "none" : route.status()) + " length="
+                    + (route == null ? 0.0 : route.length()) + " expanded=" + (route == null ? 0 : route.expanded())
+                    + " points=" + (route == null ? 0 : route.points().size()));
+            check("boat route finder found a route",
+                    route != null && route.status() == Route.Status.FOUND && !route.points().isEmpty());
+            boolean hasBoatLeg = route != null && route.points().stream().anyMatch(p -> p.leg() == Leg.BOAT);
+            check("boat route crosses the channel in a boat", hasBoatLeg);
+        });
+        run("route finder horse request", () -> RoutePlanner.request(startX, startZ, targetX, targetZ, Mode.HORSE));
+        waitFor("route finder horse done", () -> !RoutePlanner.busy() && RoutePlanner.current() != null, 20 * 10);
+        run("route finder horse check", () -> {
+            Route route = RoutePlanner.current();
+            log("route finder horse: status=" + (route == null ? "none" : route.status()) + " length="
+                    + (route == null ? 0.0 : route.length()) + " expanded=" + (route == null ? 0 : route.expanded())
+                    + " points=" + (route == null ? 0 : route.points().size()));
+            boolean noWater = route != null;
+            if (route != null) {
+                for (dev.isomap.client.nav.RoutePoint point : route.points()) {
+                    if (dev.isomap.client.map.Surface.kind(MapRuntime.terrain().surfaceAt(point.x(), point.z()))
+                            == dev.isomap.client.map.Surface.WATER) {
+                        noWater = false;
+                        break;
+                    }
+                }
+            }
+            check("horse route does not enter the water channel",
+                    route != null && (route.status() == Route.Status.NOT_FOUND
+                            || (route.status() == Route.Status.FOUND && noWater)));
+        });
+        run("route finder cleanup", () -> {
+            RoutePlanner.clear();
+            playerCommand("fill 19 236 19 61 246 41 minecraft:air");
+        });
+        waitFor("route finder cleanup resampled", () -> MapRuntime.terrain().heightAt(startX, startZ) < 200, 20 * 15);
+    }
+
+    /** Route items in the map menu and the waypoint list, the saved route file and the clear key. */
+    private static void planRouteUi() {
+        Minecraft mc = mc();
+        final int ground = 240;
+        final int standX = 75;
+        final int standZ = 30;
+        String boatLabel = Component.translatable("isomap.map.menu.route_boat").getString();
+        String horseLabel = Component.translatable("isomap.map.menu.route_horse").getString();
+        String clearLabel = Component.translatable("isomap.map.menu.route_clear").getString();
+        String rowBoatLabel = Component.translatable("isomap.waypoints.route_boat").getString();
+        String rowHorseLabel = Component.translatable("isomap.waypoints.route_horse").getString();
+        java.util.function.Function<String, IsoButton> find = label -> widgets(IsoButton.class).stream()
+                .filter(b -> b.getMessage().getString().equals(label)).findFirst().orElse(null);
+        double[] at = new double[2];
+        BlockPos[] clicked = new BlockPos[1];
+        Waypoint[] waypoint = new Waypoint[1];
+        Path[] routeFile = new Path[1];
+
+        run("route ui key", () -> check("clear route key registered", KeyBindings.ALL.contains(KeyBindings.CLEAR_ROUTE)));
+        run("route ui setup", () -> {
+            RouteManager.clear();
+            RoutePlanner.clear();
+            playerCommand("gamemode spectator");
+            playerCommand("tp @s " + standX + ".5 241 " + standZ + ".5");
+            playerCommand("fill 66 236 16 104 246 44 minecraft:air");
+            playerCommand("fill 70 238 20 100 239 40 minecraft:stone");
+            playerCommand("fill 70 240 20 100 240 40 minecraft:grass_block");
+        });
+        waitFor("route ui platform sampled", () -> {
+            return MapRuntime.terrain().floorAt(standX, standZ) == ground
+                    && MapRuntime.terrain().floorAt(95, standZ) == ground
+                    && dev.isomap.client.map.Surface.kind(MapRuntime.terrain().surfaceAt(standX, standZ)) == dev.isomap.client.map.Surface.LAND
+                    && dev.isomap.client.map.Surface.kind(MapRuntime.terrain().surfaceAt(95, standZ)) == dev.isomap.client.map.Surface.LAND;
+        }, 20 * 20);
+        run("route ui map", () -> Compat.setScreen(mc, new MapScreen(null)));
+        sleep(30);
+        run("route ui menu items", () -> {
+            MapScreen screen = (MapScreen) Compat.screen(mc);
+            at[0] = screen.width / 2.0;
+            at[1] = screen.height / 2.0;
+            MouseButtonEvent open = new MouseButtonEvent(at[0], at[1], new MouseButtonInfo(InputConstants.MOUSE_BUTTON_RIGHT, 0));
+            screen.mouseClicked(open, false);
+            screen.mouseReleased(open);
+            clicked[0] = screen.menuTarget();
+            check("route menu opens on a platform column", clicked[0] != null && clicked[0].getY() == ground);
+            check("route menu has boat item", find.apply(boatLabel) != null);
+            check("route menu has horse item", find.apply(horseLabel) != null);
+        });
+        run("route ui boat click", () -> {
+            IsoButton boat = find.apply(boatLabel);
+            if (boat != null) {
+                // Not click(): starting a route closes the map, and there is no screen left to release the button on.
+                Compat.screen(mc).mouseClicked(new MouseButtonEvent(boat.getX() + boat.getWidth() / 2.0, boat.getY() + boat.getHeight() / 2.0,
+                        new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)), false);
+            }
+        });
+        waitFor("route ui boat done", () -> RouteManager.route() != null && !RoutePlanner.busy(), 20 * 15);
+        run("route ui boat check", () -> {
+            RouteManager.Target target = RouteManager.target();
+            check("boat route targets the clicked column",
+                    target != null && clicked[0] != null && target.x() == clicked[0].getX() && target.z() == clicked[0].getZ()
+                            && target.mode() == Mode.BOAT);
+            check("boat route closed the map", Compat.screen(mc) == null);
+            routeFile[0] = Platform.get().gameDir().resolve("isomap").resolve("routes").resolve(WaypointStore.worldKey(mc) + ".json");
+            String text = null;
+            try {
+                if (Files.exists(routeFile[0])) {
+                    text = Files.readString(routeFile[0], StandardCharsets.UTF_8);
+                }
+            } catch (IOException e) {
+                log("route file read failed: " + e);
+            }
+            check("routes file exists", text != null);
+            check("routes file contains the target x",
+                    text != null && clicked[0] != null && text.contains("\"x\": " + clicked[0].getX()));
+        });
+        run("route ui reopen map", () -> Compat.setScreen(mc, new MapScreen(null)));
+        sleep(30);
+        run("route ui clear menu", () -> {
+            MapScreen screen = (MapScreen) Compat.screen(mc);
+            MouseButtonEvent open = new MouseButtonEvent(at[0], at[1], new MouseButtonInfo(InputConstants.MOUSE_BUTTON_RIGHT, 0));
+            screen.mouseClicked(open, false);
+            screen.mouseReleased(open);
+            check("clear route is in the menu with an active route", screen.menuTarget() != null && find.apply(clearLabel) != null);
+        });
+        run("route ui clear click", () -> {
+            IsoButton clear = find.apply(clearLabel);
+            if (clear != null) {
+                click(clear, InputConstants.MOUSE_BUTTON_LEFT);
+            }
+        });
+        run("route ui clear check", () -> {
+            check("clear route removes the target", RouteManager.target() == null);
+            check("clear route clears the route", RouteManager.route() == null);
+            String text = "";
+            try {
+                if (routeFile[0] != null && Files.exists(routeFile[0])) {
+                    text = Files.readString(routeFile[0], StandardCharsets.UTF_8);
+                }
+            } catch (IOException e) {
+                log("route file read failed: " + e);
+            }
+            check("routes file no longer has the dimension entry", !text.contains("\"" + Dimensions.current(mc) + "\""));
+        });
+        run("route ui waypoint", () -> {
+            Compat.setScreen(mc, null);
+            waypoint[0] = make("Route test target", 20, 0, 0x4FD1C5);
+            WaypointStore.get().add(waypoint[0]);
+            Compat.setScreen(mc, new WaypointListScreen(null));
+        });
+        sleep(4);
+        run("route ui horse click", () -> {
+            check("waypoint list has a boat route button for this dimension", find.apply(rowBoatLabel) != null);
+            IsoButton horse = find.apply(rowHorseLabel);
+            check("waypoint list has a horse route button for this dimension", horse != null);
+            if (horse != null) {
+                click(horse, InputConstants.MOUSE_BUTTON_LEFT);
+            }
+        });
+        sleep(2);
+        run("route ui horse check", () -> {
+            RouteManager.Target target = RouteManager.target();
+            check("horse route from the waypoint list uses its target",
+                    target != null && waypoint[0] != null && target.x() == waypoint[0].x && target.z() == waypoint[0].z
+                            && target.mode() == Mode.HORSE && waypoint[0].name.equals(target.name()));
+            check("horse route closes the waypoint list", Compat.screen(mc) == null);
+        });
+        run("route ui cleanup", () -> {
+            RouteManager.clear();
+            if (waypoint[0] != null) {
+                WaypointStore.get().remove(waypoint[0]);
+            }
+            Compat.setScreen(mc, null);
+            playerCommand("fill 66 236 16 104 246 44 minecraft:air");
+        });
+        waitFor("route ui cleanup resampled", () -> MapRuntime.terrain().heightAt(standX, standZ) < 200, 20 * 15);
+    }
+
+    /** Drawing the active route: minimap, big map, world hologram and the HUD line. */
+    private static void planRouteDrawing() {
+        Minecraft mc = mc();
+        final int ground = 240;
+        final int startX = 119;
+        final int startZ = 30;
+        final int targetX = 147;
+        final int targetZ = 30;
+        final int channelMinX = 128;
+        final int channelMaxX = 131;
+        run("route drawing setup", () -> {
+            RouteManager.clear();
+            RoutePlanner.clear();
+            playerCommand("gamemode spectator");
+            playerCommand("tp @s " + startX + ".5 241 " + startZ + ".5");
+            playerCommand("fill 106 236 16 154 246 44 minecraft:air");
+            playerCommand("fill 110 238 20 150 239 40 minecraft:stone");
+            playerCommand("fill 110 240 20 150 240 40 minecraft:grass_block");
+            playerCommand("fill " + channelMinX + " 239 20 " + channelMaxX + " 240 40 minecraft:water");
+        });
+        waitFor("route drawing platform sampled", () -> {
+            byte water = MapRuntime.terrain().surfaceAt(channelMinX + 1, startZ);
+            return dev.isomap.client.map.Surface.kind(water) == dev.isomap.client.map.Surface.WATER
+                    && dev.isomap.client.map.Surface.waterDepth(water) >= 2
+                    && dev.isomap.client.map.Surface.kind(MapRuntime.terrain().surfaceAt(startX, startZ)) == dev.isomap.client.map.Surface.LAND
+                    && dev.isomap.client.map.Surface.kind(MapRuntime.terrain().surfaceAt(targetX, targetZ)) == dev.isomap.client.map.Surface.LAND
+                    && MapRuntime.terrain().floorAt(startX, startZ) == ground
+                    && MapRuntime.terrain().floorAt(channelMinX + 1, startZ) == ground
+                    && MapRuntime.terrain().floorAt(targetX, targetZ) == ground;
+        }, 20 * 20);
+        run("route drawing start", () -> RouteManager.start(targetX, targetZ, Mode.BOAT, null));
+        waitFor("route drawing ready", () -> RouteManager.route() != null && !RoutePlanner.busy(), 20 * 15);
+        // The platform floats high above the terrain, so the map view follows the ground far below it; looking
+        // straight down keeps the whole clearly visible route on the minimap.
+        run("route drawing top view", () -> {
+            if (!CameraAngles.isTopView()) {
+                CameraAngles.toggleTopView();
+            }
+        });
+        sleep(20);
+        run("route drawing hud check", () -> {
+            Route route = RouteManager.route();
+            long total = route == null ? -1 : Math.round(route.length());
+            log("route drawing hud: dots=" + RouteRenderer.lastDotCount + " line=" + RouteRenderer.lastRouteLine);
+            check("route draws dots on the minimap (" + RouteRenderer.lastDotCount + ")", RouteRenderer.lastDotCount > 0);
+            check("route hud line shows the total length (" + RouteRenderer.lastRouteLine + ")",
+                    RouteRenderer.lastRouteLine != null && RouteRenderer.lastRouteLine.contains(String.valueOf(total)));
+        });
+        shot("40_route_minimap");
+        run("route drawing map open", () -> Compat.setScreen(mc, new MapScreen(null)));
+        sleep(30);
+        run("route drawing map check", () -> {
+            log("route drawing big map: dots=" + RouteRenderer.lastDotCount);
+            check("route draws dots on the big map (" + RouteRenderer.lastDotCount + ")", RouteRenderer.lastDotCount > 0);
+        });
+        shot("41_route_bigmap");
+        run("route drawing map close", () -> Compat.setScreen(mc, null));
+        run("route drawing top view off", () -> {
+            if (CameraAngles.isTopView()) {
+                CameraAngles.toggleTopView();
+            }
+        });
+        sleep(10);
+        run("route drawing hologram off check", () -> {
+            check("route hologram is off by default", !IsoMapConfig.ROUTE_HOLOGRAM.getAsBoolean());
+            check("route hologram is not drawn while the setting is off", !RouteWorldRenderer.lastDrawn);
+        });
+        run("route drawing look along route", () -> {
+            Route route = RouteManager.route();
+            if (route == null || route.points().size() < 2) {
+                return;
+            }
+            List<RoutePoint> points = route.points();
+            RouteProgress.Progress progress = RouteProgress.of(points, mc.player.getX(), mc.player.getZ());
+            RoutePoint turn = points.get(RouteProgress.nextTurn(points, progress, mc.player.getX(), mc.player.getZ()));
+            double dx = turn.x() + 0.5 - mc.player.getX();
+            double dz = turn.z() + 0.5 - mc.player.getZ();
+            float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+            mc.player.setYRot(yaw);
+            mc.player.yRotO = yaw;
+            mc.player.setXRot(8f);
+            mc.player.xRotO = 8f;
+        });
+        run("route drawing hologram on", () -> IsoMapConfig.ROUTE_HOLOGRAM.set(true));
+        sleep(10);
+        run("route drawing hologram check", () -> {
+            log("route drawing hologram: drawn=" + RouteWorldRenderer.lastDrawn);
+            check("route hologram draws at the next turn", RouteWorldRenderer.lastDrawn);
+        });
+        shot("42_route_hologram");
+        run("route drawing hologram off", () -> IsoMapConfig.ROUTE_HOLOGRAM.set(false));
+        run("route drawing clear", RouteManager::clear);
+        sleep(10);
+        run("route drawing clear check", () -> {
+            check("clearing the route removes the dots (" + RouteRenderer.lastDotCount + ")", RouteRenderer.lastDotCount == 0);
+            check("clearing the route removes the hud line (" + RouteRenderer.lastRouteLine + ")", RouteRenderer.lastRouteLine == null);
+        });
+        run("route drawing cleanup", () -> {
+            RouteManager.clear();
+            RoutePlanner.clear();
+            Compat.setScreen(mc, null);
+            if (mc.player != null) {
+                mc.player.setYRot(0f);
+                mc.player.yRotO = 0f;
+                mc.player.setXRot(0f);
+                mc.player.xRotO = 0f;
+            }
+            playerCommand("fill 106 236 16 154 246 44 minecraft:air");
+        });
+        waitFor("route drawing cleanup resampled", () -> MapRuntime.terrain().heightAt(startX, startZ) < 200, 20 * 15);
+    }
+
     /** Floating blocks must not grow pillars, crowns must have air under them, and what that costs is written down. */
     private static void planLayers() {
         Minecraft mc = mc();
@@ -1367,6 +1793,150 @@ public final class SmokeTest {
             MapRuntime.hudView().setZoomTarget(IsoMapConfig.STATE_ZOOM.getDefault());
             CameraAngles.reset();
         });
+    }
+
+    /** Following a route: reroute when off course, stop on arrival, hide in another dimension and resume on return. */
+    private static void planRouteFollowing() {
+        Minecraft mc = mc();
+        final int ground = 240;
+        final int startX = 165;
+        final int startZ = 30;
+        final int targetX = 250;
+        final int targetZ = 30;
+        long[] requests = new long[1];
+        boolean[] everNull = new boolean[1];
+        run("route following setup", () -> {
+            RouteManager.clear();
+            RoutePlanner.clear();
+            playerCommand("gamemode spectator");
+            playerCommand("tp @s 210.5 241 " + startZ + ".5");
+            playerCommand("fill 156 236 16 212 246 64 minecraft:air");
+            playerCommand("fill 213 236 16 264 246 64 minecraft:air");
+            playerCommand("fill 160 238 20 260 239 60 minecraft:stone");
+            playerCommand("fill 160 240 20 260 240 60 minecraft:grass_block");
+        });
+        waitFor("route following platform sampled", () -> {
+            // Every column of the platform, not a few spots: one stale chunk still showing the old ground far below makes
+            // the route go around it, and then the reroute check below measures against a crooked route.
+            for (int x = 160; x <= 260; x += 2) {
+                for (int z = 20; z <= 60; z += 2) {
+                    if (MapRuntime.terrain().floorAt(x, z) != ground
+                            || dev.isomap.client.map.Surface.kind(MapRuntime.terrain().surfaceAt(x, z))
+                                    != dev.isomap.client.map.Surface.LAND) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }, 20 * 25);
+        run("route following move to start", () -> playerCommand("tp @s " + startX + ".5 241 " + startZ + ".5"));
+        waitFor("route following at start", () -> mc.player != null
+                && Math.abs(mc.player.getX() - (startX + 0.5)) < 1.5
+                && Math.abs(mc.player.getZ() - (startZ + 0.5)) < 1.5, 20 * 5);
+        run("route following start", () -> RouteManager.start(targetX, targetZ, Mode.HORSE, null));
+        waitFor("route following ready", () -> {
+            Route route = RouteManager.route();
+            return route != null && route.status() == Route.Status.FOUND && !RoutePlanner.busy();
+        }, 20 * 15);
+        run("route following ready check", () -> {
+            log("route following ready: " + RouteManager.debugState() + " points=" + (RouteManager.route() == null ? "none" : RouteManager.route().points()));
+            Route route = RouteManager.route();
+            check("route following found the initial route",
+                    route != null && route.status() == Route.Status.FOUND && route.points().size() >= 2);
+        });
+        run("route following reroute teleport", () -> {
+            requests[0] = RoutePlanner.requestCount();
+            everNull[0] = false;
+            playerCommand("tp @s 200.5 241 50.5");
+        });
+        waitFor("route following rerouted", () -> {
+            Route route = RouteManager.route();
+            if (route == null) {
+                everNull[0] = true;
+                return false;
+            }
+            if (RoutePlanner.requestCount() <= requests[0] || RoutePlanner.busy() || route.points().isEmpty()
+                    || mc.player == null) {
+                return false;
+            }
+            RoutePoint first = route.points().get(0);
+            double dx = first.x() - mc.player.getX();
+            double dz = first.z() - mc.player.getZ();
+            return dx * dx + dz * dz <= 9.0;
+        }, 20 * 10);
+        run("route following rerouted check", () -> {
+            log("route following rerouted: " + RouteManager.debugState());
+            check("route following requests a new route after leaving the path",
+                    RoutePlanner.requestCount() > requests[0]);
+            check("route following keeps a route on screen while re-searching", !everNull[0]);
+            Route route = RouteManager.route();
+            RoutePoint first = route == null || route.points().isEmpty() ? null : route.points().get(0);
+            double dx = first == null || mc.player == null ? Double.MAX_VALUE : first.x() - mc.player.getX();
+            double dz = first == null || mc.player == null ? Double.MAX_VALUE : first.z() - mc.player.getZ();
+            check("route following new route starts near the player", first != null && dx * dx + dz * dz <= 9.0);
+            requests[0] = RoutePlanner.requestCount();
+        });
+        sleep(40);
+        run("route following no spam check", () -> {
+            log("route following idle: " + RouteManager.debugState());
+            check("route following does not re-request while on the new route",
+                    RoutePlanner.requestCount() == requests[0]);
+        });
+        run("route following arrival teleport", () -> playerCommand("tp @s 248.5 241 30.5"));
+        waitFor("route following arrived", () -> RouteManager.target() == null, 20 * 5);
+        run("route following arrival check", () -> {
+            log("route following arrived: " + RouteManager.debugState());
+            check("route following clears the target on arrival", RouteManager.target() == null);
+            check("route following clears the route on arrival", RouteManager.route() == null);
+        });
+        run("route following dimension move", () -> playerCommand("tp @s " + startX + ".5 241 " + startZ + ".5"));
+        waitFor("route following dimension at start", () -> mc.player != null
+                && Math.abs(mc.player.getX() - (startX + 0.5)) < 1.5
+                && Math.abs(mc.player.getZ() - (startZ + 0.5)) < 1.5, 20 * 5);
+        run("route following dimension start", () -> RouteManager.start(targetX, targetZ, Mode.HORSE, null));
+        waitFor("route following dimension ready", () -> {
+            Route route = RouteManager.route();
+            return route != null && route.status() == Route.Status.FOUND && !RoutePlanner.busy();
+        }, 20 * 15);
+        run("route following nether tp", () -> {
+            log("route following overworld: " + RouteManager.debugState());
+            playerCommand("execute in minecraft:the_nether run tp @s 0 64 0");
+        });
+        waitFor("route following in nether", () -> mc.level != null
+                && mc.level.dimension().identifier().getPath().equals("the_nether") && mc.player != null, 20 * 30);
+        sleep(5);
+        run("route following nether check", () -> {
+            log("route following nether: " + RouteManager.debugState());
+            check("route following hides the route in the nether", RouteManager.route() == null);
+            check("route following has no target in the nether", RouteManager.target() == null);
+        });
+        run("route following back home", () -> playerCommand("execute in minecraft:overworld run tp @s "
+                + startX + ".5 241 " + startZ + ".5"));
+        waitFor("route following in overworld", () -> mc.level != null
+                && mc.level.dimension().identifier().getPath().equals("overworld") && mc.player != null, 20 * 30);
+        waitFor("route following resumed", () -> {
+            Route route = RouteManager.route();
+            return route != null && route.status() == Route.Status.FOUND && !RoutePlanner.busy();
+        }, 20 * 15);
+        run("route following resumed check", () -> {
+            log("route following resumed: " + RouteManager.debugState());
+            Route route = RouteManager.route();
+            check("route following resumes the saved target after returning",
+                    route != null && route.status() == Route.Status.FOUND && RouteManager.target() != null);
+        });
+        run("route following clear", () -> {
+            RouteManager.clear();
+            log("route following cleared: " + RouteManager.debugState());
+            check("route following clear removes the target", RouteManager.target() == null);
+            check("route following clear removes the route", RouteManager.route() == null);
+        });
+        run("route following cleanup", () -> {
+            RouteManager.clear();
+            RoutePlanner.clear();
+            playerCommand("fill 156 236 16 212 246 64 minecraft:air");
+            playerCommand("fill 213 236 16 264 246 64 minecraft:air");
+        });
+        waitFor("route following cleanup resampled", () -> MapRuntime.terrain().heightAt(startX, startZ) < 200, 20 * 15);
     }
 
     /** A player walking across uneven land: the tilted map must not jump up and down, and must slide in whole pixels. */

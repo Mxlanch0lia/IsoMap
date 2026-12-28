@@ -35,6 +35,7 @@ public final class IsoMapConfig {
     public static final Setting.Bool SHOW_COORDS = bool("general.showCoords", true);
     public static final Setting.Bool SHOW_BIOME = bool("general.showBiome", false);
     public static final Setting.Bool SHOW_COMPASS = bool("general.showCompass", false);
+    public static final Setting.Bool ROUTE_HOLOGRAM = bool("general.routeHologram", false);
     public static final Setting.Bool HIDE_WITH_DEBUG = bool("general.hideWithDebugScreen", true);
     public static final Setting.Bool UI_ANIMATIONS = bool("general.uiAnimations", true);
 

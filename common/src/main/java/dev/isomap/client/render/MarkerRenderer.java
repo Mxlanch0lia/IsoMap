@@ -113,7 +113,7 @@ public final class MarkerRenderer {
         return height == ChunkSnapshot.NO_DATA ? view.focusY() : height + 1.0;
     }
 
-    private static double limitToCut(double y) {
+    static double limitToCut(double y) {
         return MapRuntime.terrain().isSlicing() ? Math.min(y, MapRuntime.terrain().sliceTop()) : y;
     }
 

@@ -5,15 +5,19 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import dev.isomap.client.input.KeyBindings;
+import dev.isomap.client.nav.Mode;
+import dev.isomap.client.nav.RouteManager;
 import dev.isomap.client.ping.PingClient;
 import dev.isomap.client.render.CameraAngles;
 import dev.isomap.client.render.MapRuntime;
 import dev.isomap.client.render.MapView;
 import dev.isomap.client.render.MarkerRenderer;
+import dev.isomap.client.render.RouteRenderer;
 import dev.isomap.client.ui.Theme;
 import dev.isomap.client.ui.widget.IsoButton;
 import dev.isomap.client.waypoint.Dimensions;
 import dev.isomap.client.waypoint.Waypoint;
+import dev.isomap.client.waypoint.WaypointStore;
 import dev.isomap.client.waypoint.WaypointTeleport;
 import dev.isomap.config.IsoMapConfig;
 import java.util.ArrayList;
@@ -143,6 +147,21 @@ public class MapScreen extends IsoScreen {
                 Compat.setScreen(minecraft, null);
             });
         }
+        String waypointName = waypointNameAt(pos);
+        labels.add(Component.translatable("isomap.map.menu.route_boat"));
+        actions.add(() -> {
+            RouteManager.start(pos.getX(), pos.getZ(), Mode.BOAT, waypointName);
+            Compat.setScreen(minecraft, null);
+        });
+        labels.add(Component.translatable("isomap.map.menu.route_horse"));
+        actions.add(() -> {
+            RouteManager.start(pos.getX(), pos.getZ(), Mode.HORSE, waypointName);
+            Compat.setScreen(minecraft, null);
+        });
+        if (RouteManager.target() != null) {
+            labels.add(Component.translatable("isomap.map.menu.route_clear"));
+            actions.add(RouteManager::clear);
+        }
         menuTitle = pos.getX() + " " + pos.getY() + " " + pos.getZ();
         int w = font.width(menuTitle) + MENU_PADDING * 2;
         for (Component label : labels) {
@@ -161,6 +180,27 @@ public class MapScreen extends IsoScreen {
             });
             menuButtons.add(addRenderableWidget(b));
         }
+    }
+
+    /** Name of the nearest waypoint of this dimension within four blocks horizontally, if any. */
+    @Nullable
+    private String waypointNameAt(BlockPos pos) {
+        String dimension = Dimensions.current(minecraft);
+        Waypoint nearest = null;
+        double nearestDistance = 16.0;
+        for (Waypoint waypoint : WaypointStore.get().all()) {
+            if (!waypoint.dimension.equals(dimension)) {
+                continue;
+            }
+            double dx = waypoint.x - pos.getX();
+            double dz = waypoint.z - pos.getZ();
+            double distance = dx * dx + dz * dz;
+            if (distance <= nearestDistance) {
+                nearestDistance = distance;
+                nearest = waypoint;
+            }
+        }
+        return nearest == null ? null : nearest.name;
     }
 
     private void closeMenu() {
@@ -328,6 +368,7 @@ public class MapScreen extends IsoScreen {
         int cx = mapX + mapW / 2;
         int cy = mapY + mapH / 2;
         g.enableScissor(mapX, mapY, mapX + mapW, mapY + mapH);
+        RouteRenderer.draw(g, view, cx, cy, mapW / 2, mapH / 2, 1f);
         hovered = MarkerRenderer.drawWaypoints(g, view, cx, cy, mapW / 2, mapH / 2, 1f, mouseX, mouseY);
         MarkerRenderer.drawPings(g, view, cx, cy, mapW / 2, mapH / 2, 1f);
         MarkerRenderer.drawOtherPlayers(g, view, cx, cy, mapW / 2, mapH / 2, 1f, partialTick, mouseX, mouseY);
