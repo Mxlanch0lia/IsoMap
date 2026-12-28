@@ -22,13 +22,13 @@ public final class PathFinder {
     private static final int TIME_CHECK_MASK = 1023;
 
     // Transition bits produced by transitions(...).
-    private static final int T_WALK_0 = 1 << 0;
-    private static final int T_ENTER_BOAT = 1 << 1;
+    private static final int T_FOOT = 1 << 0;
+    private static final int T_BOARD = 1 << 1;
     private static final int T_BOAT = 1 << 2;
-    private static final int T_LEAVE_BOAT = 1 << 3;
-    private static final int T_WALK_2 = 1 << 4;
-    private static final int T_RIDE = 1 << 5;
-    private static final int T_UNKNOWN = 1 << 6;
+    private static final int T_LEAVE = 1 << 3;
+    private static final int T_RIDE = 1 << 4;
+    private static final int T_UNKNOWN = 1 << 5;
+    private static final float BOARD_PENALTY = 3.0f;
 
     private static final int[] DX = {1, -1, 0, 0, 1, 1, -1, -1};
     private static final int[] DZ = {0, 0, 1, -1, 1, -1, 1, -1};
@@ -103,10 +103,17 @@ public final class PathFinder {
         IntSet closed = new IntSet(1024);
         Heap heap = new Heap(1024);
 
-        int startKey = ((startLz * boxW) + startLx) * 3;
+        float startF = heuristic(sx, sz, tx, tz) * heuristicWeight(mode);
+        int startKey = ((startLz * boxW) + startLx) * 2;
         gMap.put(startKey, 0.0f);
         parentMap.put(startKey, -1);
-        heap.push(heuristic(sx, sz, tx, tz) * heuristicWeight(mode, 0), 0.0f, startKey);
+        heap.push(startF, 0.0f, startKey);
+        if (mode == Mode.BOAT && isBoatKnown(src.surface(sx, sz))) {
+            int boatStartKey = startKey + 1;
+            gMap.put(boatStartKey, 0.0f);
+            parentMap.put(boatStartKey, -1);
+            heap.push(startF, 0.0f, boatStartKey);
+        }
 
         Cell[] cells = new Cell[9];
         for (int i = 0; i < 9; i++) {
@@ -146,8 +153,8 @@ public final class PathFinder {
                 }
             }
 
-            int phase = key % 3;
-            int cellIndex = key / 3;
+            int state = key % 2;
+            int cellIndex = key / 2;
             int lz = cellIndex / boxW;
             int lx = cellIndex - lz * boxW;
             int x = minX + lx;
@@ -201,7 +208,7 @@ public final class PathFinder {
                         continue;
                     }
                 }
-                int mask = transitions(from, phase, to, mode);
+                int mask = transitions(from, state, to, mode);
                 if (mask == 0) {
                     continue;
                 }
@@ -214,8 +221,8 @@ public final class PathFinder {
                     if (!sideX.valid || !sideZ.valid) {
                         continue;
                     }
-                    ortho1 = transitions(from, phase, sideX, mode);
-                    ortho2 = transitions(from, phase, sideZ, mode);
+                    ortho1 = transitions(from, state, sideX, mode);
+                    ortho2 = transitions(from, state, sideZ, mode);
                     if (ortho1 == 0 || ortho2 == 0) {
                         continue;
                     }
@@ -223,7 +230,7 @@ public final class PathFinder {
                 float stepCost = diagonal ? DIAGONAL : 1.0f;
                 int nlx = lx + dx;
                 int nlz = lz + dz;
-                int baseKey = (nlz * boxW + nlx) * 3;
+                int baseKey = (nlz * boxW + nlx) * 2;
                 while (mask != 0) {
                     int bit = Integer.numberOfTrailingZeros(mask);
                     int flag = 1 << bit;
@@ -231,15 +238,15 @@ public final class PathFinder {
                     if (diagonal && ((ortho1 & flag) == 0 || (ortho2 & flag) == 0)) {
                         continue;
                     }
-                    int newPhase = bitPhase(bit, phase);
-                    int newKey = baseKey + newPhase;
+                    int newState = bitPhase(bit, state);
+                    int newKey = baseKey + newState;
                     if (closed.contains(newKey)) {
                         continue;
                     }
-                    float ng = poppedG + stepCost * bitMult(bit, to, mode);
+                    float ng = poppedG + stepCost * bitMult(bit, to, mode) + bitPenalty(bit);
                     if (gMap.putIfSmaller(newKey, ng)) {
                         parentMap.put(newKey, key);
-                        heap.push(ng + heuristic(nx, nz, tx, tz) * heuristicWeight(mode, newPhase), ng, newKey);
+                        heap.push(ng + heuristic(nx, nz, tx, tz) * heuristicWeight(mode), ng, newKey);
                     }
                 }
             }
@@ -252,7 +259,7 @@ public final class PathFinder {
                 endStatus == Route.Status.PARTIAL, expanded, simplify);
     }
 
-    /** Finds a column passable on foot (first/last phase) or snaps to the nearest known one within 8 blocks. */
+    /** Finds a column passable on foot or snaps to the nearest known one within 8 blocks. */
     private static int[] snap(SurfaceSource src, int x, int z) {
         byte s = src.surface(x, z);
         int f = src.floor(x, z);
@@ -292,7 +299,7 @@ public final class PathFinder {
         return null;
     }
 
-    private static int transitions(Cell from, int phase, Cell to, Mode mode) {
+    private static int transitions(Cell from, int state, Cell to, Mode mode) {
         if (!to.valid) {
             return 0;
         }
@@ -302,7 +309,7 @@ public final class PathFinder {
         boolean skipHeight = from.unknown;
         int dy = to.floor - from.floor;
         if (mode == Mode.HORSE) {
-            if (!isWalkKnown(to.surface)) {
+            if (!to.walkKnown) {
                 return 0;
             }
             if (!skipHeight && !heightWalk(dy)) {
@@ -311,38 +318,25 @@ public final class PathFinder {
             return T_RIDE;
         }
         int mask = 0;
-        switch (phase) {
-            case 0:
-                if (isWalkKnown(to.surface) && (skipHeight || heightWalk(dy))) {
-                    mask |= T_WALK_0;
-                }
-                if (isWaterKnown(to.surface) && (skipHeight || heightBoard(dy))) {
-                    mask |= T_ENTER_BOAT;
-                }
-                break;
-            case 1:
-                if (isBoatKnown(to.surface)) {
-                    if (skipHeight || heightBoat(dy)) {
-                        mask |= T_BOAT;
-                    }
-                } else if (isLandKnown(to.surface)) {
-                    if (skipHeight || heightBoard(dy)) {
-                        mask |= T_LEAVE_BOAT;
-                    }
-                }
-                break;
-            case 2:
-                if (isWalkKnown(to.surface) && (skipHeight || heightWalk(dy))) {
-                    mask |= T_WALK_2;
-                }
-                break;
-            default:
-                break;
+        if (state == 0) {
+            if (to.walkKnown && (skipHeight || heightWalk(dy))) {
+                mask |= T_FOOT;
+            }
+            if (to.boatKnown && (skipHeight || heightBoard(dy))) {
+                mask |= T_BOARD;
+            }
+        } else {
+            if (to.boatKnown && (skipHeight || heightBoat(dy))) {
+                mask |= T_BOAT;
+            }
+            if (to.walkKnown && (skipHeight || heightBoard(dy))) {
+                mask |= T_LEAVE;
+            }
         }
         return mask;
     }
 
-    private static int bitPhase(int bit, int currentPhase) {
+    private static int bitPhase(int bit, int currentState) {
         switch (bit) {
             case 0:
                 return 0;
@@ -351,15 +345,13 @@ public final class PathFinder {
             case 2:
                 return 1;
             case 3:
-                return 2;
-            case 4:
-                return 2;
-            case 5:
                 return 0;
-            case 6:
-                return currentPhase;
+            case 4:
+                return 0;
+            case 5:
+                return currentState;
             default:
-                return currentPhase;
+                return currentState;
         }
     }
 
@@ -374,10 +366,8 @@ public final class PathFinder {
             case 3:
                 return Leg.WALK;
             case 4:
-                return Leg.WALK;
-            case 5:
                 return Leg.RIDE;
-            case 6:
+            case 5:
                 return Leg.UNEXPLORED;
             default:
                 return Leg.WALK;
@@ -387,19 +377,28 @@ public final class PathFinder {
     private static float bitMult(int bit, Cell to, Mode mode) {
         switch (bit) {
             case 0:
-            case 4:
-                return isShallowKnown(to.surface) ? 6.0f : 2.0f;
-            case 5:
-                return isShallowKnown(to.surface) ? 3.0f : 1.0f;
+                return to.shallowKnown ? 6.0f : 2.0f;
             case 1:
             case 2:
                 return 1.0f;
             case 3:
                 return 2.0f;
-            case 6:
+            case 4:
+                return to.shallowKnown ? 3.0f : 1.0f;
+            case 5:
                 return 4.0f;
             default:
                 return 1.0f;
+        }
+    }
+
+    private static float bitPenalty(int bit) {
+        switch (bit) {
+            case 1:
+            case 3:
+                return BOARD_PENALTY;
+            default:
+                return 0.0f;
         }
     }
 
@@ -448,15 +447,12 @@ public final class PathFinder {
     }
 
     /**
-     * How much the straight-line estimate is trusted. After leaving the boat every step costs at least 2, so 2 is still exact.
-     * Before that the boat may still come, and a purely admissible 1 floods open land with walked cells; 1.2 keeps a boat
-     * route within a fifth of the shortest one and is many times faster.
+     * How much the straight-line estimate is trusted. Boat routes may alternate between walking and boating, and a purely
+     * admissible 1 floods open land with walked cells; 1.2 keeps a boat route within a fifth of the shortest one and is
+     * many times faster.
      */
-    private static float heuristicWeight(Mode mode, int phase) {
-        if (mode != Mode.BOAT) {
-            return 1.0f;
-        }
-        return phase == 2 ? 2.0f : 1.2f;
+    private static float heuristicWeight(Mode mode) {
+        return mode == Mode.BOAT ? 1.2f : 1.0f;
     }
 
     private static float heuristic(int x, int z, int targetX, int targetZ) {
@@ -490,8 +486,8 @@ public final class PathFinder {
         boolean[] unknown = new boolean[count];
         for (int i = 0; i < count; i++) {
             int key = keys[i];
-            phases[i] = key % 3;
-            int cellIndex = key / 3;
+            phases[i] = key % 2;
+            int cellIndex = key / 2;
             int lz = cellIndex / boxW;
             int lx = cellIndex - lz * boxW;
             int x = minX + lx;
@@ -666,11 +662,17 @@ public final class PathFinder {
         int floor;
         boolean unknown;
         boolean valid;
+        boolean walkKnown;
+        boolean boatKnown;
+        boolean shallowKnown;
 
         void load(SurfaceSource src, int x, int z) {
             surface = src.surface(x, z);
             floor = src.floor(x, z);
             unknown = isUnknown(surface, floor);
+            walkKnown = isWalkKnown(surface);
+            boatKnown = isBoatKnown(surface);
+            shallowKnown = isShallowKnown(surface);
         }
     }
 

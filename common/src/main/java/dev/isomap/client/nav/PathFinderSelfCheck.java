@@ -19,6 +19,8 @@ public final class PathFinderSelfCheck {
         longRoutePiece(failures);
         unknownBand(failures);
         noWaterBoat(failures);
+        twoLakes(failures);
+        riverIsland(failures);
         routeProgress(failures);
         routeFollower(failures);
         performance(failures);
@@ -246,6 +248,76 @@ public final class PathFinderSelfCheck {
             }
         }
         expect(failures, allWalk, "no water: route has a leg other than WALK");
+    }
+
+    private static void twoLakes(List<String> failures) {
+        char[][] grid = grid(140, 260, '.');
+        border(grid, '#');
+        rect(grid, 25, 30, 59, 229, '~');
+        rect(grid, 66, 30, 100, 229, '~');
+        GridSource src = new GridSource(rows(grid));
+        long start = System.nanoTime();
+        Route route = PathFinder.find(src, 20, 130, 106, 130, Mode.BOAT, PathFinder.Limits.DEFAULT, null);
+        long elapsed = System.nanoTime() - start;
+        double millis = elapsed / 1_000_000.0;
+        expect(failures, route.status() == Route.Status.FOUND, "two lakes: status is " + route.status());
+        List<Leg> runs = new ArrayList<>();
+        List<Double> lengths = new ArrayList<>();
+        collectRuns(route, runs, lengths);
+        boolean order = runs.size() == 5 && runs.get(0) == Leg.WALK && runs.get(1) == Leg.BOAT
+                && runs.get(2) == Leg.WALK && runs.get(3) == Leg.BOAT && runs.get(4) == Leg.WALK;
+        expect(failures, order, "two lakes: leg runs are " + runs);
+        double middleWalk = runs.size() >= 3 && runs.get(2) == Leg.WALK ? lengths.get(2) : -1.0;
+        expect(failures, middleWalk <= 8.0, "two lakes: middle walk is " + middleWalk + " blocks");
+        System.out.println(String.format(Locale.ROOT,
+                "pathfinder two lakes: %.1f ms, %.1f blocks, expanded %d, runs %s, middle walk %.1f",
+                millis, route.length(), route.expanded(), runs, middleWalk));
+    }
+
+    private static void riverIsland(List<String> failures) {
+        char[][] grid = grid(84, 90, '.');
+        border(grid, '#');
+        rect(grid, 30, 5, 50, 84, '~');
+        rect(grid, 38, 43, 42, 47, '.');
+        GridSource src = new GridSource(rows(grid));
+        long start = System.nanoTime();
+        Route route = PathFinder.find(src, 10, 45, 70, 45, Mode.BOAT, PathFinder.Limits.DEFAULT, null);
+        long elapsed = System.nanoTime() - start;
+        double millis = elapsed / 1_000_000.0;
+        expect(failures, route.status() == Route.Status.FOUND, "river island: status is " + route.status());
+        List<Leg> runs = new ArrayList<>();
+        List<Double> lengths = new ArrayList<>();
+        collectRuns(route, runs, lengths);
+        boolean order = runs.equals(List.of(Leg.WALK, Leg.BOAT, Leg.WALK));
+        expect(failures, order, "river island: leg runs are " + runs);
+        boolean aroundIsland = false;
+        for (RoutePoint p : route.points()) {
+            if (p.leg() == Leg.BOAT && p.x() >= 38 && p.x() <= 42 && (p.z() < 43 || p.z() > 47)) {
+                aroundIsland = true;
+            }
+        }
+        expect(failures, aroundIsland, "river island: boat does not pass beside the island");
+        System.out.println(String.format(Locale.ROOT,
+                "pathfinder river island: %.1f ms, %.1f blocks, expanded %d, runs %s",
+                millis, route.length(), route.expanded(), runs));
+    }
+
+    private static void collectRuns(Route route, List<Leg> runs, List<Double> lengths) {
+        List<RoutePoint> points = route.points();
+        for (int i = 1; i < points.size(); i++) {
+            RoutePoint a = points.get(i - 1);
+            RoutePoint b = points.get(i);
+            Leg leg = b.leg();
+            double dx = b.x() - a.x();
+            double dz = b.z() - a.z();
+            double length = Math.sqrt(dx * dx + dz * dz);
+            if (!runs.isEmpty() && runs.get(runs.size() - 1) == leg) {
+                lengths.set(lengths.size() - 1, lengths.get(lengths.size() - 1) + length);
+            } else {
+                runs.add(leg);
+                lengths.add(length);
+            }
+        }
     }
 
     private static void routeProgress(List<String> failures) {

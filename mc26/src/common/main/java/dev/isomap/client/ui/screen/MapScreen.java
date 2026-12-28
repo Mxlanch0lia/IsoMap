@@ -368,7 +368,7 @@ public class MapScreen extends IsoScreen {
         int cx = mapX + mapW / 2;
         int cy = mapY + mapH / 2;
         g.enableScissor(mapX, mapY, mapX + mapW, mapY + mapH);
-        RouteRenderer.draw(g, view, cx, cy, mapW / 2, mapH / 2, 1f);
+        RouteRenderer.draw(g, view, cx, cy, mapW / 2, mapH / 2, 1f, partialTick);
         hovered = MarkerRenderer.drawWaypoints(g, view, cx, cy, mapW / 2, mapH / 2, 1f, mouseX, mouseY);
         MarkerRenderer.drawPings(g, view, cx, cy, mapW / 2, mapH / 2, 1f);
         MarkerRenderer.drawOtherPlayers(g, view, cx, cy, mapW / 2, mapH / 2, 1f, partialTick, mouseX, mouseY);

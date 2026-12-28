@@ -84,7 +84,7 @@ public final class HudOverlay {
         float partial = g.partialTicks();
         MapView view = MapRuntime.hudView();
         g.enableScissor(x, y, x + size, y + size);
-        RouteRenderer.draw(g, view, cx, cy, half, half, fade);
+        RouteRenderer.draw(g, view, cx, cy, half, half, fade, partial);
         MarkerRenderer.drawWaypoints(g, view, cx, cy, half, half, fade, Double.NaN, Double.NaN);
         MarkerRenderer.drawPings(g, view, cx, cy, half, half, fade);
         MarkerRenderer.drawOtherPlayers(g, view, cx, cy, half, half, fade, partial, Double.NaN, Double.NaN);

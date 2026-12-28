@@ -1506,6 +1506,10 @@ public final class SmokeTest {
             check("route menu has boat item", find.apply(boatLabel) != null);
             check("route menu has horse item", find.apply(horseLabel) != null);
         });
+        // The menu was opened at the centre of the map, which is where the player stands; a route to the spot you are
+        // already on ends at once as "arrived". Step away first, with the menu still open for the same column.
+        run("route ui step away", () -> playerCommand("tp @s 95.5 241 " + standZ + ".5"));
+        waitFor("route ui stepped away", () -> mc.player != null && Math.abs(mc.player.getX() - 95.5) < 1.0, 20 * 5);
         run("route ui boat click", () -> {
             IsoButton boat = find.apply(boatLabel);
             if (boat != null) {
@@ -1643,6 +1647,24 @@ public final class SmokeTest {
             check("route draws dots on the minimap (" + RouteRenderer.lastDotCount + ")", RouteRenderer.lastDotCount > 0);
             check("route hud line shows the total length (" + RouteRenderer.lastRouteLine + ")",
                     RouteRenderer.lastRouteLine != null && RouteRenderer.lastRouteLine.contains(String.valueOf(total)));
+        });
+        final float[] firstSample = new float[3];
+        run("route drawing stability first", () -> {
+            org.joml.Vector3f p = new org.joml.Vector3f();
+            boolean ok = RouteRenderer.debugSample(4, p);
+            check("route has a 5th cached sample", ok);
+            firstSample[0] = p.x;
+            firstSample[1] = p.y;
+        });
+        sleep(10);
+        run("route drawing stability check", () -> {
+            org.joml.Vector3f p = new org.joml.Vector3f();
+            boolean ok = RouteRenderer.debugSample(4, p);
+            double dx = Math.abs(p.x - firstSample[0]);
+            double dy = Math.abs(p.y - firstSample[1]);
+            log("route drawing stability: dx=" + String.format(Locale.ROOT, "%.4f", dx)
+                    + " dy=" + String.format(Locale.ROOT, "%.4f", dy));
+            check("route line stays steady while the player stands still", ok && dx <= 0.01 && dy <= 0.01);
         });
         shot("40_route_minimap");
         run("route drawing map open", () -> Compat.setScreen(mc, new MapScreen(null)));
