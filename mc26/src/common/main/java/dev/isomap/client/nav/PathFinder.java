@@ -28,6 +28,8 @@ public final class PathFinder {
     private static final int T_LEAVE = 1 << 3;
     private static final int T_RIDE = 1 << 4;
     private static final int T_UNKNOWN = 1 << 5;
+    /** A horse route that starts in the water swims to the shore first; it never goes back into deep water. */
+    private static final int T_SWIM = 1 << 6;
     private static final float BOARD_PENALTY = 3.0f;
 
     private static final int[] DX = {1, -1, 0, 0, 1, 1, -1, -1};
@@ -64,11 +66,11 @@ public final class PathFinder {
 
     private static Route search(SurfaceSource src, int startX, int startZ, int targetX, int targetZ, Mode mode, Limits limits,
             BooleanSupplier cancelled, boolean simplify) {
-        int[] snappedStart = snap(src, startX, startZ);
+        int[] snappedStart = snap(src, startX, startZ, mode, true);
         if (snappedStart == null) {
             return empty(Route.Status.NOT_FOUND, 0);
         }
-        int[] snappedTarget = snap(src, targetX, targetZ);
+        int[] snappedTarget = snap(src, targetX, targetZ, mode, false);
         if (snappedTarget == null) {
             return empty(Route.Status.NOT_FOUND, 0);
         }
@@ -108,7 +110,7 @@ public final class PathFinder {
         gMap.put(startKey, 0.0f);
         parentMap.put(startKey, -1);
         heap.push(startF, 0.0f, startKey);
-        if (mode == Mode.BOAT && isBoatKnown(src.surface(sx, sz))) {
+        if ((mode == Mode.BOAT && isBoatKnown(src.surface(sx, sz))) || (mode == Mode.HORSE && Surface.kind(src.surface(sx, sz)) == Surface.WATER)) {
             int boatStartKey = startKey + 1;
             gMap.put(boatStartKey, 0.0f);
             parentMap.put(boatStartKey, -1);
@@ -260,10 +262,15 @@ public final class PathFinder {
     }
 
     /** Finds a column passable on foot or snaps to the nearest known one within 8 blocks. */
-    private static int[] snap(SurfaceSource src, int x, int z) {
+    /**
+     * Where the search may start or end. A boat route may start or end on the water itself, and anyone may start from the
+     * water they are in (sitting in a boat, swimming); only otherwise does the point move to the nearest dry column.
+     */
+    private static int[] snap(SurfaceSource src, int x, int z, Mode mode, boolean start) {
         byte s = src.surface(x, z);
         int f = src.floor(x, z);
-        if (isUnknown(s, f) || isWalkKnown(s)) {
+        boolean water = !isUnknown(s, f) && Surface.kind(s) == Surface.WATER;
+        if (isUnknown(s, f) || isWalkKnown(s) || (mode == Mode.BOAT && isBoatKnown(s)) || (start && water)) {
             return new int[] {x, z};
         }
         int bestX = 0;
@@ -309,7 +316,13 @@ public final class PathFinder {
         boolean skipHeight = from.unknown;
         int dy = to.floor - from.floor;
         if (mode == Mode.HORSE) {
+            if (state == 1 && Surface.kind(to.surface) == Surface.WATER && !to.walkKnown) {
+                return skipHeight || Math.abs(dy) <= 1 ? T_SWIM : 0;
+            }
             if (!to.walkKnown) {
+                return 0;
+            }
+            if (state == 1 && !skipHeight && !heightBoard(dy)) {
                 return 0;
             }
             if (!skipHeight && !heightWalk(dy)) {
@@ -350,6 +363,8 @@ public final class PathFinder {
                 return 0;
             case 5:
                 return currentState;
+            case 6:
+                return 1;
             default:
                 return currentState;
         }
@@ -369,6 +384,8 @@ public final class PathFinder {
                 return Leg.RIDE;
             case 5:
                 return Leg.UNEXPLORED;
+            case 6:
+                return Leg.RIDE;
             default:
                 return Leg.WALK;
         }
@@ -387,6 +404,8 @@ public final class PathFinder {
                 return to.shallowKnown ? 3.0f : 1.0f;
             case 5:
                 return 4.0f;
+            case 6:
+                return 3.0f;
             default:
                 return 1.0f;
         }

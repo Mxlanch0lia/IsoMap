@@ -13,6 +13,7 @@ public final class PathFinderSelfCheck {
     public static List<String> run() {
         List<String> failures = new ArrayList<>();
         lake(failures);
+        fromWater(failures);
         cliff(failures);
         lavaWall(failures);
         enclosedTarget(failures);
@@ -35,6 +36,26 @@ public final class PathFinderSelfCheck {
         if (!failures.isEmpty()) {
             System.exit(1);
         }
+    }
+
+    /** Starting in the middle of a lake (in a boat, swimming, flying over it) and a target out on the water. */
+    private static void fromWater(List<String> failures) {
+        char[][] grid = grid(100, 60, '.');
+        border(grid, '#');
+        rect(grid, 20, 10, 79, 49, '~');
+        GridSource src = new GridSource(rows(grid));
+        Route boat = PathFinder.find(src, 50, 30, 95, 30, Mode.BOAT, PathFinder.Limits.DEFAULT, null);
+        expect(failures, boat.status() == Route.Status.FOUND, "from water: boat from mid-lake status is " + boat.status());
+        expect(failures, !boat.points().isEmpty() && boat.points().get(1).leg() == Leg.BOAT,
+                "from water: boat from mid-lake does not start in the boat");
+        Route horse = PathFinder.find(src, 50, 30, 95, 30, Mode.HORSE, PathFinder.Limits.DEFAULT, null);
+        expect(failures, horse.status() == Route.Status.FOUND, "from water: horse from mid-lake status is " + horse.status());
+        Route toWater = PathFinder.find(src, 5, 30, 50, 30, Mode.BOAT, PathFinder.Limits.DEFAULT, null);
+        expect(failures, toWater.status() == Route.Status.FOUND, "from water: boat to mid-lake status is " + toWater.status());
+        expect(failures, !toWater.points().isEmpty() && toWater.points().get(toWater.points().size() - 1).x() == 50,
+                "from water: boat to mid-lake does not end on the water target");
+        System.out.println(String.format(Locale.ROOT, "pathfinder from water: boat %.1f, horse %.1f, to water %.1f",
+                boat.length(), horse.length(), toWater.length()));
     }
 
     private static void lake(List<String> failures) {
